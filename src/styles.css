@@ -130,6 +130,7 @@ button:focus-visible, a:focus-visible { outline: 1px solid currentColor; outline
 .steep { grid-column: 10 / -1; grid-row: 2; justify-self: end; align-self: center; margin: 0; }
 .viewport:not([data-chapter="0"]) .steep { visibility: hidden; }
 .temper { grid-column: 11 / -1; grid-row: 5; justify-self: end; align-self: center; margin: 0; }
+[data-chapter="1"] .temper { visibility: hidden; }
 .headline {
   grid-column: 1 / -1;
   grid-row: 3 / 5;

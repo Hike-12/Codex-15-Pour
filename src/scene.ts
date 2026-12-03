@@ -247,7 +247,9 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
     renderer.getDrawingBufferSize(bufferSize)
     objectsTarget.setSize(bufferSize.x, bufferSize.y)
     paperTarget.setSize(bufferSize.x, bufferSize.y)
-    iceTarget.setSize(bufferSize.x, bufferSize.y)
+    // The ice sits behind the glass and is filtered by transmission anyway.
+    // Keep the final glass silhouette and lettering at full buffer resolution.
+    iceTarget.setSize(Math.max(1, Math.round(bufferSize.x * .72)), Math.max(1, Math.round(bufferSize.y * .72)))
     surface.uniforms.uResolution.value.copy(bufferSize)
     nitro.pool.material.uniforms.uScale.value = renderer.getPixelRatio()
     nitro.glass.material.uniforms.uScale.value = renderer.getPixelRatio()
@@ -440,7 +442,10 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
       bubbles.uStir.value = stir
       bubbles.uFill.value = fill
 
-      if (finish) {
+      const sceneChanged = layoutChanged || progress !== lastProgress
+      const settledGlass = finish && progress >= .995 && Math.abs(velocity) < .025
+      const refreshOptics = finish && (!settledGlass || sceneChanged || time - lastObjectsTime >= .029)
+      if (refreshOptics) {
         // Each transmission pass refracts the preceding layer, including the live shader.
         const dry = level < -.12
         if (!dry || !hasDryPaper) {
@@ -459,13 +464,13 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
         scene.background = iceTarget.texture
         glass.visible = true
         ice.visible = coffee.visible = nitro.glass.visible = false
-      } else {
+      } else if (!finish) {
         scene.background = null
       }
-      // The idle bottle drifts less than a pixel between updates. Keep the liquid and
-      // text at full refresh, and always update the geometry while the user scrolls.
-      const drawObjects = hasObjects && (finish || beans.visible || layoutChanged
-        || progress !== lastProgress || time - lastObjectsTime >= .029)
+      // The idle bottle and settled glass barely move between optical passes.
+      // Keep the compositing pass at full refresh and update optics every scroll frame.
+      const drawObjects = finish ? refreshOptics : hasObjects && (beans.visible
+        || sceneChanged || time - lastObjectsTime >= .029)
       if (drawObjects) {
         renderer.setRenderTarget(objectsTarget)
         renderer.render(scene, camera)

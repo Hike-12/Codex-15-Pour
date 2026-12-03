@@ -1,6 +1,6 @@
-import '@fontsource/barlow-condensed/latin-800.css'
+import '@fontsource/instrument-serif/latin-400.css'
+import '@fontsource/instrument-serif/latin-400-italic.css'
 import '@fontsource/dm-sans/latin-400.css'
-import '@fontsource/dm-sans/latin-600.css'
 import '@fontsource/dm-sans/latin-700.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import 'lenis/dist/lenis.css'
@@ -11,33 +11,33 @@ import { createStudio } from './studio'
 const chapters = [
   {
     start: 0,
-    kicker: 'THE ORIGINAL COLD BREW',
-    title: ['COLD', 'BREW'],
-    copy: 'A deep roast, a slow steep, and a bright finish. Made to pour over ice and take your time with.',
-    action: 'Start the pour',
-    next: .35,
+    kicker: '01 / EXTRACTION',
+    title: ['Cold', 'Brew.'],
+    copy: 'Slow steeped for eighteen hours. Serve cold, over a generous handful of ice.',
+    action: 'Begin the pour',
+    next: .16,
   },
   {
-    start: .24,
-    kicker: '01 / OVER ICE',
-    title: ['THE', 'POUR'],
-    copy: 'Dark roast meets crystal ice. Watch the amber catch the light as the glass fills.',
+    start: .15,
+    kicker: '02 / FIRST POUR',
+    title: ['A Slow', 'Pour.'],
+    copy: 'The first drops fall dark. Roasted beans ride the rising surface.',
     action: 'Add oat cream',
-    next: .65,
+    next: .62,
   },
   {
-    start: .44,
-    kicker: '02 / WITH A SPLASH',
-    title: ['THE', 'SWIRL'],
-    copy: 'A splash of oat cream folds into the cold brew. Give it a moment to make its own pattern.',
-    action: 'See the finish',
-    next: 1,
+    start: .45,
+    kicker: '03 / OAT CREAM',
+    title: ['Oat', 'Current.'],
+    copy: 'Oat cream meets dark roast. Move through the liquid to stir it.',
+    action: 'Fill the glass',
+    next: .93,
   },
   {
-    start: .77,
-    kicker: '03 / THE BRIGHT FINISH',
-    title: ['SIP', 'SLOW'],
-    copy: 'The ice settles, the cream mellows, and the glass is yours. A little time well spent.',
+    start: .75,
+    kicker: '04 / THE GLASS',
+    title: ['Over', 'Ice.'],
+    copy: 'A deep roast with a soft oat finish. Best served at 4°C.',
     action: 'Replay the pour',
     next: 0,
   },
@@ -46,53 +46,84 @@ const chapters = [
 const runway = document.querySelector<HTMLElement>('#experience')!
 const viewport = document.querySelector<HTMLElement>('#viewport')!
 const canvas = document.querySelector<HTMLCanvasElement>('#pour-canvas')!
-const stage = document.querySelector<HTMLElement>('#stage')!
-const kicker = document.querySelector('#chapter-kicker')!
-const title = document.querySelector('#chapter-title')!
+const kicker = document.querySelector('#chapter-kicker span')!
+const title = document.querySelector<HTMLElement>('#chapter-title')!
 const copy = document.querySelector('#chapter-copy')!
 const action = document.querySelector<HTMLButtonElement>('#pour-button')!
-const actionLabel = document.querySelector('#button-label')!
-const stageIndex = document.querySelector('#stage-index')!
+const tasting = document.querySelector<HTMLElement>('#tasting')!
 const progressBar = document.querySelector('.progress')!
 const progressFill = document.querySelector<HTMLElement>('#progress-fill')!
 const percentage = document.querySelector('#progress-value')!
 const nav = [...document.querySelectorAll<HTMLButtonElement>('[data-go]')]
+const cursor = document.querySelector<HTMLElement>('#cursor')!
+const cursorLabel = cursor.querySelector('span')!
+const contrastItems = [...document.querySelectorAll<HTMLElement>('[data-contrast]')]
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
+const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)')
+let contrastCenters: Array<{ element: HTMLElement; x: number; y: number }> = []
 let active = 0
 let displayedPercent = -1
 let studio: Awaited<ReturnType<typeof createStudio>> = null
 let disposed = false
+let cursorX = 0
+let cursorY = 0
+let cursorVisible = false
+let cursorOnLink = false
+let cursorMode = ''
+
+function measureContrast() {
+  contrastCenters = contrastItems.map(element => {
+    const bounds = element.getBoundingClientRect()
+    return { element, x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }
+  })
+}
 
 function showChapter(index: number) {
   const chapter = chapters[index]
   viewport.dataset.chapter = String(index)
   kicker.textContent = chapter.kicker
-  const first = document.createElement('span')
-  const second = document.createElement('span')
-  const period = document.createElement('span')
-  first.textContent = chapter.title[0]
-  first.append(' ')
-  second.textContent = chapter.title[1]
-  period.className = 'headline-dot'
-  period.textContent = '.'
-  second.append(period)
-  title.replaceChildren(first, second)
+  title.children[0].textContent = chapter.title[0] + ' '
+  title.children[1].textContent = chapter.title[1]
   copy.textContent = chapter.copy
-  actionLabel.textContent = chapter.action
-  stageIndex.textContent = `0${index + 1} / 04`
+  action.textContent = chapter.action
+  tasting.hidden = index !== 3
   nav.forEach((button, navIndex) => {
     if (index === navIndex) button.setAttribute('aria-current', 'step')
     else button.removeAttribute('aria-current')
   })
+  studio?.redrawType()
+  measureContrast()
 }
 
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-const scroll = createPourScroll(runway, reducedMotion, frame => {
-  studio?.render(frame)
+function updateCursor(progress: number) {
+  if (!cursorVisible) return
+  const wet = studio?.isWet(cursorX, cursorY) ?? false
+  const mode = cursorOnLink ? 'EXPLORE' : wet && progress >= .45 && progress < .75 ? 'STIR' : ''
+  cursor.classList.toggle('is-wet', wet)
+  if (mode !== cursorMode) {
+    cursorMode = mode
+    cursor.dataset.mode = mode ? 'ring' : 'dot'
+    cursorLabel.textContent = mode
+  }
+}
+
+const scroll = createPourScroll(runway, motionPreference.matches, frame => {
   const index = chapters.findLastIndex(chapter => frame.progress >= chapter.start)
   if (index !== active) {
     active = index
     showChapter(index)
   }
+  studio?.render(frame)
+  if (studio && canvas.dataset.state === 'ready') {
+    contrastCenters.forEach(({ element, x, y }) => {
+      element.classList.toggle('on-liquid', studio!.isWet(x, y))
+    })
+  } else {
+    // Keep ordinary document contrast when the animated layer cannot render.
+    contrastItems.forEach(element => element.classList.remove('on-liquid'))
+  }
+  updateCursor(frame.progress)
+
   const percent = Math.round(frame.progress * 100)
   if (percent !== displayedPercent) {
     displayedPercent = percent
@@ -112,10 +143,30 @@ document.querySelector('.wordmark')!.addEventListener('click', event => {
   event.preventDefault()
   scroll.goTo(0)
 }, options)
+window.addEventListener('resize', measureContrast, options)
+viewport.addEventListener('pointermove', event => {
+  if (!finePointer.matches || motionPreference.matches || event.pointerType === 'touch') return
+  cursorX = event.clientX
+  cursorY = event.clientY
+  cursorOnLink = event.target instanceof Element && Boolean(event.target.closest('a, button'))
+  cursor.style.transform = `translate3d(${cursorX}px, ${cursorY}px, 0)`
+  if (!cursorVisible) document.body.classList.add('has-cursor')
+  cursorVisible = true
+}, options)
+function hideCursor() {
+  document.body.classList.remove('has-cursor')
+  cursorVisible = false
+}
+viewport.addEventListener('pointerleave', hideCursor, options)
+window.addEventListener('blur', hideCursor, options)
 
-void createStudio(canvas, stage).then(result => {
+measureContrast()
+void createStudio(canvas, title).then(result => {
   if (disposed) result?.dispose()
-  else studio = result
+  else {
+    studio = result
+    measureContrast()
+  }
 }).catch((error: unknown) => {
   canvas.dataset.state = 'fallback'
   console.error('BRIGHTSIDE studio could not start.', error)
@@ -124,6 +175,7 @@ void createStudio(canvas, stage).then(result => {
 function dispose() {
   disposed = true
   controls.abort()
+  hideCursor()
   scroll.destroy()
   studio?.dispose()
 }

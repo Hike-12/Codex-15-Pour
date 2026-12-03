@@ -211,12 +211,18 @@ button:focus-visible, a:focus-visible { outline: 1px solid currentColor; outline
 .specs dd { margin: 4px 0 0; }
 
 .studio { position: relative; grid-column: 7 / -1; grid-row: 2; margin: 0; overflow: hidden; }
-.studio-poster { display: block; width: 100%; height: 100%; object-fit: cover; opacity: var(--poster, 1); }
-.viewport:not([data-chapter="0"]) .studio-poster { display: none; }
-#pour-canvas:not([data-state="ready"]) ~ .grid .studio { background: #edb747; }
-[data-chapter="1"] #pour-canvas:not([data-state="ready"]) ~ .grid .studio { background: #32190e url("/studio/roast.webp") center / cover; }
-[data-chapter="2"] #pour-canvas:not([data-state="ready"]) ~ .grid .studio { background: #32190e url("/studio/oat.webp") center / cover; }
-[data-chapter="3"] #pour-canvas:not([data-state="ready"]) ~ .grid .studio { background: #edb747 url("/studio/glass.webp") center / cover; }
+.studio-art { display: block; width: 100%; height: 100%; }
+.bottle-wordmark { font: 29px var(--display); letter-spacing: -.015em; }
+.bottle-detail { font: 500 11px var(--mono); letter-spacing: .16em; }
+.bottle-wordmark, .bottle-detail { fill: #422014; }
+.viewport:is([data-chapter="2"], [data-chapter="3"]) #bottle-art,
+.viewport:not([data-chapter="1"]) #bean-art,
+.viewport:not([data-chapter="3"]) #glass-art { display: none; }
+#pour-canvas[data-state="ready"] ~ .grid #glass-fallback { display: none; }
+#swirl-fallback { display: none; }
+[data-chapter="2"] #pour-canvas:not([data-state="ready"]) ~ .grid #swirl-fallback { display: block; }
+#pour-canvas:not([data-state="ready"]) ~ .grid .studio { background: #efb544; }
+[data-chapter="2"] #pour-canvas:not([data-state="ready"]) ~ .grid .studio { background: #683319; }
 
 .scroll-footer {
   grid-column: 1 / -1;
@@ -301,7 +307,6 @@ dialog li + li { margin-top: .65em; }
   .chapter-copy { margin-top: 13px; font-size: clamp(15px, 2.45vw, 20px); }
   .specs { display: none; }
   .studio { grid-column: 1 / -1; grid-row: 3; }
-  .studio-poster { object-position: 50% 49%; }
   .controls { grid-column: 1 / -1; grid-row: 4; }
   [data-chapter="3"] .controls { flex-direction: row; align-items: center; column-gap: 20px; }
 }

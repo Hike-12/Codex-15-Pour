@@ -11,13 +11,16 @@ const beats = [
   { percent: 100, heading: 'Over Ice', copy: 'Serve at 4°C.' },
 ] as const
 
-const models = ['coldbrew-bottle.glb', 'rocks-glass.glb', 'ice-cubes.glb', 'coffee-bean.glb']
 const forbiddenCopy = /[\u2013\u2014;]|\b(crafted|elevate|artisan|experience|journey|seamless|unleash)\b/i
 
 function observePage(page: Page) {
   const errors: string[] = []
-  const modelsLoaded = new Set<string>()
   const googleFonts = new Set<string>()
+  const retiredAssets: string[] = []
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname
+    if (/\.(glb|jpe?g|png|webp)$/i.test(path)) retiredAssets.push(path)
+  })
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => {
     const body = message.text()
@@ -27,16 +30,13 @@ function observePage(page: Page) {
   })
   page.on('response', response => {
     const path = new URL(response.url()).pathname
-    if (response.status() === 404 || (/^\/models\/.+\.glb$/.test(path) && !response.ok())) {
-      errors.push(`${response.status()} ${path}`)
-    }
+    if (response.status() === 404) errors.push(`${response.status()} ${path}`)
     const name = path.split('/').pop() ?? ''
-    if (response.ok() && models.includes(name)) modelsLoaded.add(name)
     if (response.ok() && new URL(response.url()).hostname === 'fonts.gstatic.com' && path.endsWith('.woff2')) {
       googleFonts.add(name)
     }
   })
-  return { errors, modelsLoaded, googleFonts }
+  return { errors, retiredAssets, googleFonts }
 }
 
 async function scrollToPercent(page: Page, percent: number) {
@@ -47,14 +47,15 @@ async function scrollToPercent(page: Page, percent: number) {
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', String(percent))
 }
 
-test('the production pour loads the models and renders every chapter', async ({ page }, info) => {
-  const { errors, modelsLoaded, googleFonts } = observePage(page)
+test('the production pour uses SVG glassware and renders every chapter', async ({ page }, info) => {
+  const { errors, retiredAssets, googleFonts } = observePage(page)
 
   await page.addInitScript(() => {
     const drawArrays = WebGL2RenderingContext.prototype.drawArrays
     WebGL2RenderingContext.prototype.drawArrays = function (mode, first, count) {
       if (mode === this.POINTS) {
-        const target = this.getParameter(this.FRAMEBUFFER_BINDING) ? 'glassPointCount' : 'poolPointCount'
+        const target = document.querySelector('#viewport')?.getAttribute('data-chapter') === '3'
+          ? 'glassPointCount' : 'poolPointCount'
         document.documentElement.dataset[target] = String(count)
       }
       drawArrays.call(this, mode, first, count)
@@ -63,8 +64,7 @@ test('the production pour loads the models and renders every chapter', async ({ 
   await page.goto('/')
   expect(page.viewportSize()).toEqual({ width: 1440, height: 900 })
   await expect(page.locator('canvas')).toHaveAttribute('data-state', 'ready')
-  await expect(page.locator('.studio-poster')).toHaveCSS('opacity', '1')
-  expect([...modelsLoaded].sort()).toEqual([...models].sort())
+  await expect(page.getByRole('img', { name: /Brightside apothecary/i })).toBeVisible()
   expect(googleFonts.size).toBe(4)
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('DOM.enable')
@@ -103,7 +103,11 @@ test('the production pour loads the models and renders every chapter', async ({ 
       await expect(page.locator('#cursor')).toHaveText('STIR')
       await page.screenshot({ path: info.outputPath('pour-stir.png') })
     }
-    if (percent === 90) await expect(page.locator('html')).toHaveAttribute('data-glass-point-count', '1500')
+    if (percent === 90) {
+      await expect(page.locator('html')).toHaveAttribute('data-glass-point-count', '1500')
+      await expect(page.getByRole('img', { name: /rocks glass/i })).toBeVisible()
+      await expect(page.locator('#glass-fallback')).toBeHidden()
+    }
   }
   const iceFonts = await fontsFor('.headline .sensory')
   expect(iceFonts.map(font => [font.familyName, font.isCustomFont])).toEqual([['Instrument Serif', true]])
@@ -127,6 +131,7 @@ test('the production pour loads the models and renders every chapter', async ({ 
   await page.mouse.move(1000, 490)
   await page.mouse.wheel(0, 850)
   await expect.poll(async () => Number(await page.getByRole('progressbar').getAttribute('aria-valuenow'))).toBeGreaterThan(2)
+  expect(retiredAssets).toEqual([])
   expect(errors).toEqual([])
 })
 
@@ -194,7 +199,7 @@ test.describe('touch viewports', () => {
 
   for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }]) {
     test(`touch swipe drives the pour at ${viewport.width}x${viewport.height}`, async ({ page }, info) => {
-      const { errors, modelsLoaded } = observePage(page)
+      const { errors, retiredAssets } = observePage(page)
       await page.setViewportSize(viewport)
       await page.addInitScript(() => {
         const progressLocations = new WeakSet<WebGLUniformLocation>()
@@ -215,7 +220,7 @@ test.describe('touch viewports', () => {
       await page.goto('/')
       const canvas = page.locator('canvas')
       await expect(canvas).toHaveAttribute('data-state', 'ready')
-      expect([...modelsLoaded].sort()).toEqual([...models].sort())
+      expect(retiredAssets).toEqual([])
       expect(await canvas.evaluate(element => element.width / element.clientWidth)).toBeLessThanOrEqual(1.5)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width)
       const sound = page.getByRole('button', { name: 'Sound' })

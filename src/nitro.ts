@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, GLSL3, Points, ShaderMaterial, Vector2, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, GLSL3, Points, ShaderMaterial, Vector2, Vector3, Vector4 } from 'three'
 import { surfaceFunction } from './pourShader'
 
 const bubbleCount = 1500
@@ -30,6 +30,7 @@ function createBubbles(geometry: BufferGeometry, inGlass: boolean) {
       uScale: { value: 1 },
       uPointer: { value: new Vector2(.5, .5) },
       uPoolBounds: { value: new Vector3(0, 1, 0) },
+      uGlass: { value: new Vector4() },
     },
     vertexShader: /* glsl */ `
       uniform bool uInGlass;
@@ -42,6 +43,7 @@ function createBubbles(geometry: BufferGeometry, inGlass: boolean) {
       uniform float uScale;
       uniform vec2 uPointer;
       uniform vec3 uPoolBounds;
+      uniform vec4 uGlass;
       out float vAlpha;
       out float vFleck;
       ${surfaceFunction}
@@ -64,13 +66,13 @@ function createBubbles(geometry: BufferGeometry, inGlass: boolean) {
         vAlpha = uActivity * life * (.13 + c * .44);
 
         if (uInGlass) {
-          float radius = sqrt(a) * .600;
+          float radius = sqrt(a) * 92.0;
           float angle = b * 6.2832 + drift * .19;
-          float y = .249 + phase * max(.001, uFill - .072);
+          float y = phase * max(1.0, uFill - 12.0);
           float z = cos(angle) * radius;
-          vec3 local = vec3(sin(angle) * radius, y, z);
-          vAlpha *= smoothstep(-.49, .29, z) * .31;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(local, 1.0);
+          vec2 uv = uGlass.xy + vec2(sin(angle) * radius, y) * uGlass.zw;
+          vAlpha *= smoothstep(-68.0, 47.0, z) * .35;
+          gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
         } else {
           float x = mix(uPoolBounds.x, uPoolBounds.y, clamp(a + drift * .008, .003, .997));
           float top = meniscus(x) - uPoolBounds.z;

@@ -46,7 +46,61 @@
           </div>
 
           <figure class="studio" aria-label="The pour in motion">
-            <img class="studio-poster" src="/studio/bottle.webp" alt="BRIGHTSIDE apothecary cold brew bottle" fetchpriority="high" />
+            <svg class="studio-art" viewBox="0 0 480 520" role="img" aria-labelledby="studio-title">
+              <title id="studio-title">Brightside apothecary cold brew bottle</title>
+              <defs>
+                <g id="roasted-bean" stroke-linejoin="round">
+                  <path d="M-27-28C-8-48 18-45 29-23 39-2 27 27 6 38-15 49-36 32-38 10-39-5-35-19-27-28Z" fill="#5a2817" stroke="#30180e" stroke-width="2"/>
+                  <path d="M13-37C-16-20 13 8-13 36" fill="none" stroke="#e39350" stroke-width="3" stroke-linecap="round"/>
+                </g>
+                <g id="ice-outlines" stroke-linejoin="round" stroke-width="1.8">
+                  <path d="m-29-9 13-22 32-1 18 24-11 29-32 6-22-17Z" fill="#fff9e4" fill-opacity=".72" stroke="#fffae9"/>
+                  <path d="m-29-9 26 8 19-31M-3-1l-6 28M-3-1l37-7" fill="none" stroke="#fffae9"/>
+                  <path d="m-19-7 16 6-4 21-15-10Z" fill="#ab612e" opacity=".12"/>
+                </g>
+              </defs>
+              <g id="bottle-art" transform="translate(240 260) rotate(10)" stroke-linejoin="round">
+                <path d="M-33-150H33v31c0 16 11 27 25 33l12 6c18 8 27 24 27 43v191c0 18-12 28-29 28H-68c-17 0-29-10-29-28V-37c0-19 9-35 27-43l12-6c14-6 25-17 25-33Z" fill="#422014" stroke="#2a150e" stroke-width="2.5"/>
+                <path d="M-76 153V-39c0-14 6-24 21-32l10-5c17-9 27-25 27-44v-17M77-25v175c0 9-7 14-18 14H-56" fill="none" stroke="#a55228" stroke-width="3" stroke-linecap="round"/>
+                <path d="M-91-45C-55-27 54-27 91-45" fill="none" stroke="#ab632f" stroke-width="2"/>
+                <path d="M-84-17c47 7 121 7 168 0v131c-48 8-120 8-168 0Z" fill="#f3e9d4"/>
+                <path d="M-22 33a22 22 0 0 1 44 0ZM-24 38h48v1.5h-48Z" fill="#422014"/>
+                <text y="67" class="bottle-wordmark" text-anchor="middle">BRIGHTSIDE</text>
+                <text y="91" class="bottle-detail" text-anchor="middle">COLD BREW</text>
+                <path d="M-31-160h62v17h-62Z" fill="#512816" stroke="#2a150e" stroke-width="2.5"/>
+                <path d="M-30-154h60" stroke="#ad6539" stroke-width="2"/>
+                <g id="bottle-cap">
+                  <rect x="-43" y="-190" width="86" height="39" rx="7" fill="#25190f"/>
+                  <path d="M-33-181v20m11-20v20m11-20v20m11-20v20m11-20v20m11-20v20m11-20v20" stroke="#674738" stroke-width="1.8"/>
+                </g>
+              </g>
+              <g id="bean-art">
+                <use href="#roasted-bean" transform="translate(128 227) rotate(-28) scale(.78)"/>
+                <use href="#roasted-bean" transform="translate(188 147) rotate(43) scale(.77)"/>
+                <use href="#roasted-bean" transform="translate(282 131) rotate(-26) scale(.58)"/>
+                <use href="#roasted-bean" transform="translate(350 196) rotate(66) scale(.92)"/>
+                <use href="#roasted-bean" transform="translate(275 224) rotate(20) scale(1.12)"/>
+                <use href="#roasted-bean" transform="translate(200 281) rotate(-49) scale(.92)"/>
+                <use href="#roasted-bean" transform="translate(318 321) rotate(14) scale(.68)"/>
+              </g>
+              <g id="swirl-fallback" fill="none" stroke="#f3e9d4" stroke-linecap="round">
+                <path d="M414 123c-68 42-241 13-253 111-13 104 195 139 201 32 5-84-156-77-148-6 3 27 47 42 70 25" stroke-width="5"/>
+                <path d="M396 145c-70 33-207 19-215 91-9 86 155 108 165 32 7-57-102-66-111-25" stroke-width="2"/>
+                <path d="M139 263c17 84 147 124 205 64" stroke-width="2"/>
+              </g>
+              <g id="glass-art" fill="none" stroke-linejoin="round">
+                <path d="M127 220 141 380c5 32 192 32 198 0l14-160" stroke="#57331d" stroke-width="2.5"/>
+                <path d="M128 220c0 40 224 40 224 0s-224-40-224 0Z" stroke="#57331d" stroke-width="2.5"/>
+                <path id="glass-fallback" d="M136 286c0-28 208-28 208 0l-8 89c-4 27-187 27-192 0Z" fill="#632b16" stroke="#d48641" stroke-width="2.5"/>
+                <g id="glass-ice">
+                  <use href="#ice-outlines" transform="translate(193 248) rotate(-16)"/>
+                  <use href="#ice-outlines" transform="translate(275 236) rotate(20) scale(1.05)"/>
+                  <use href="#ice-outlines" transform="translate(246 289) rotate(-4) scale(.83)" opacity=".56"/>
+                </g>
+                <path d="M129 221c4 34 218 34 222 0M143 370c11 22 183 22 194 0M153 249l10 105" stroke="#fff2d0" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M143 382c12 23 180 23 194 0" stroke="#a06a32" stroke-width="1.5"/>
+              </g>
+            </svg>
           </figure>
 
           <footer class="scroll-footer annotation">

@@ -4,6 +4,7 @@ import 'lenis/dist/lenis.css'
 import './styles.css'
 import { createPourAudio } from './audio'
 import { createPourScroll } from './scroll'
+import { createStudioArt } from './studioArt'
 import type { createScene } from './scene'
 
 const chapters = [
@@ -45,6 +46,7 @@ const runway = document.querySelector<HTMLElement>('#experience')!
 const viewport = document.querySelector<HTMLElement>('#viewport')!
 const canvas = document.querySelector<HTMLCanvasElement>('#pour-canvas')!
 const stage = document.querySelector<HTMLElement>('.studio')!
+const art = createStudioArt(stage)
 const audio = createPourAudio(document.querySelector<HTMLButtonElement>('#sound-toggle')!)
 const kicker = document.querySelector('#chapter-kicker span')!
 const title = document.querySelector<HTMLElement>('#chapter-title')!
@@ -63,7 +65,7 @@ const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)')
 let contrastCenters: Array<{ element: HTMLElement; x: number; y: number }> = []
 let active = 0
 let displayedPercent = -1
-let posterOpacity = 1
+let lastArtProgress = -1
 let studio: Awaited<ReturnType<typeof createScene>> = null
 let disposed = false
 let cursorX = 0
@@ -82,6 +84,7 @@ function measureContrast() {
 function showChapter(index: number) {
   const chapter = chapters[index]
   viewport.dataset.chapter = String(index)
+  art.label(index)
   kicker.textContent = chapter.kicker
   title.children[0].textContent = chapter.title[0] + (chapter.title[1] ? ' ' : '')
   title.children[1].textContent = chapter.title[1]
@@ -116,13 +119,12 @@ const scroll = createPourScroll(runway, motionPreference.matches, frame => {
     active = index
     showChapter(index)
   }
-  studio?.render(frame)
-  const reveal = Math.min(1, Math.max(0, (frame.progress - .007) / .04))
-  const opacity = canvas.dataset.state === 'ready' ? 1 - reveal : 1
-  if (opacity !== posterOpacity) {
-    posterOpacity = opacity
-    stage.style.setProperty('--poster', String(opacity))
+  const artMoves = frame.time > 0 && (index === 1 || index === 3)
+  if (frame.progress !== lastArtProgress || artMoves) {
+    art.render(frame)
+    lastArtProgress = frame.progress
   }
+  studio?.render(frame, art.spout)
   if (studio && canvas.dataset.state === 'ready') {
     contrastCenters.forEach(({ element, x, y }) => {
       element.classList.toggle('on-liquid', studio!.isWet(x, y))

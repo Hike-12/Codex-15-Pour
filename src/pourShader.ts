@@ -1,4 +1,4 @@
-import { Color, GLSL3, ShaderMaterial, Texture, Vector2 } from 'three'
+import { Color, GLSL3, ShaderMaterial, Texture, Vector2, Vector4 } from 'three'
 
 export function ease(from: number, to: number, value: number) {
   const t = Math.max(0, Math.min(1, (value - from) / (to - from)))
@@ -147,6 +147,7 @@ export function createPourMaterial(sceneTexture: Texture, typeTexture: Texture) 
     depthWrite: false,
     uniforms: {
       tObjects: { value: sceneTexture },
+      tPaper: { value: sceneTexture },
       tType: { value: typeTexture },
       tCream: { value: sceneTexture },
       uResolution: { value: new Vector2(1, 1) },
@@ -157,6 +158,7 @@ export function createPourMaterial(sceneTexture: Texture, typeTexture: Texture) 
       uInk: { value: new Color('#171310') },
       uRenderPass: { value: 0 },
       uHasObjects: { value: true },
+      uGlassBounds: { value: new Vector4() },
       uStir: { value: 0 },
       uTime: { value: 0 },
       uProgress: { value: 0 },
@@ -169,6 +171,7 @@ export function createPourMaterial(sceneTexture: Texture, typeTexture: Texture) 
       out vec4 outColor;
       #define gl_FragColor outColor
       uniform sampler2D tObjects;
+      uniform sampler2D tPaper;
       uniform sampler2D tType;
       uniform sampler2D tCream;
       uniform vec2 uResolution;
@@ -179,6 +182,7 @@ export function createPourMaterial(sceneTexture: Texture, typeTexture: Texture) 
       uniform vec3 uInk;
       uniform int uRenderPass;
       uniform bool uHasObjects;
+      uniform vec4 uGlassBounds;
       uniform float uStir;
       uniform float uTime;
       uniform float uProgress;
@@ -206,8 +210,12 @@ export function createPourMaterial(sceneTexture: Texture, typeTexture: Texture) 
         float wet = smoothstep(-pixel * 1.5, pixel * 1.5, depth);
         vec3 color;
         if (uRenderPass == 2) {
-          // The finish has already been composited through the ice and the glass.
-          color = texture(tObjects, uv).rgb;
+          // Use the full-resolution paper beyond the optical footprint of the glass.
+          vec2 nearEdge = smoothstep(uGlassBounds.xy - .014, uGlassBounds.xy, uv);
+          vec2 farEdge = 1.0 - smoothstep(uGlassBounds.zw, uGlassBounds.zw + .014, uv);
+          float optical = nearEdge.x * nearEdge.y * farEdge.x * farEdge.y;
+          color = texture(tPaper, uv).rgb;
+          if (optical > .0) color = mix(color, texture(tObjects, uv).rgb, optical);
         } else {
           float fiber = hash(floor(uv * uResolution)) - .5;
           float pulp = noise(uv * vec2(530.0, 810.0)) - .5;

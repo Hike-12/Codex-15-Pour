@@ -407,6 +407,11 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
       const uniforms = surface.uniforms
       const hasObjects = finish || bottlePivot.visible || beans.visible
       uniforms.uHasObjects.value = hasObjects
+      const glassRadius = glassScale * .79 / worldWidth + .008
+      uniforms.uGlassBounds.value.set(
+        glassX - glassRadius, glassY - .055,
+        glassX + glassRadius, glassY + glassScale * .282,
+      )
       uniforms.uProgress.value = progress
       uniforms.uLevel.value = level
       uniforms.uVelocity.value = velocity
@@ -450,6 +455,7 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
         const dry = level < -.12
         if (!dry || !hasDryPaper) {
           uniforms.uRenderPass.value = 1
+          uniforms.tPaper.value = objectsTarget.texture
           renderer.setRenderTarget(paperTarget)
           renderer.render(composite, quadCamera)
           hasDryPaper = dry
@@ -478,6 +484,7 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
       }
 
       uniforms.uRenderPass.value = finish ? 2 : 0
+      uniforms.tPaper.value = paperTarget.texture
       nitro.pool.visible = !finish && bubbles.uActivity.value > .001
       renderer.setRenderTarget(null)
       renderer.render(composite, quadCamera)

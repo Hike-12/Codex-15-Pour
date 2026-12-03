@@ -14,6 +14,7 @@ export function createStudioArt(stage: HTMLElement) {
   const bottle = stage.querySelector<SVGGElement>('#bottle-art')!
   const cap = stage.querySelector<SVGGElement>('#bottle-cap')!
   const beans = stage.querySelector<SVGGElement>('#bean-art')!
+  const glass = stage.querySelector<SVGGElement>('#glass-art')!
   const ice = stage.querySelector<SVGGElement>('#glass-ice')!
   const title = stage.querySelector<SVGTitleElement>('#studio-title')!
   const labels = ['Brightside apothecary cold brew bottle', 'Roasted coffee beans', 'Oat cream swirling through cold brew', 'Cold brew in a rocks glass over ice']
@@ -26,8 +27,8 @@ export function createStudioArt(stage: HTMLElement) {
       if (progress < .225) {
         const tip = ease(.014, .128, progress)
         const exit = ease(.145, .225, progress)
-        const x = artWidth / 2 + tip * 112 + exit * 165
-        const y = artHeight / 2 - tip * 56 - exit * 40
+        const x = artWidth / 2 + tip * 89 + exit * 165
+        const y = artHeight / 2 - tip * 50 - exit * 40
         const rotation = 10 - tip * 110
         const radians = rotation * Math.PI / 180
         spout.x = x + Math.sin(radians) * 156
@@ -41,12 +42,17 @@ export function createStudioArt(stage: HTMLElement) {
         bottle.style.opacity = '0'
       }
       if (progress >= .15 && progress < .45) {
-        beans.setAttribute('transform', `translate(0 ${Math.sin(time * 1.8) * 5 + ease(.29, .45, progress) * 55})`)
-        beans.style.opacity = String(1 - ease(.36, .45, progress))
+        const arrival = ease(.15, .224, progress)
+        const departure = ease(.354, .45, progress)
+        beans.setAttribute('transform', `translate(0 ${(1 - arrival) * -24 + Math.sin(time * 1.6) * 3 + departure * 32})`)
+        beans.style.opacity = String(arrival * (1 - departure))
       }
       if (progress >= .8) {
         const fill = ease(.805, .985, progress)
-        ice.setAttribute('transform', `translate(0 ${(1 - fill) * 77 + Math.sin(time * 1.66) * 2})`)
+        glass.style.opacity = String(ease(.8, .858, progress))
+        const float = Math.sin(time * 1.55) * (1 + fill)
+        const rotation = Math.sin(time * 1.13) * 1.5
+        ice.setAttribute('transform', `translate(0 ${(1 - fill) * 77 + float}) rotate(${rotation} 240 250)`)
       }
     },
   }

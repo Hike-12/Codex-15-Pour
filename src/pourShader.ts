@@ -279,7 +279,7 @@ export function createPourMaterial(creamTexture: Texture, typeTexture: Texture) 
           vec3 coffee = vec3(.037, .011, .005) + vec3(.21, .075, .023) * (band * .52 + top * .31);
           coffee += vec3(.57, .25, .075) * gloss * (.2 + .36 * sin(edge * 2.1 + 1.6));
           coffee *= 1.0 + fiber * .05 + pulp * .09;
-          color = mix(color, coffee, body);
+          color = mix(color, coffee, body * smoothstep(.8, .858, p));
         }
 
         float fall = max(.001, uSpout.y - uLanding.y);

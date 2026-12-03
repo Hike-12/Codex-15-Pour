@@ -153,9 +153,10 @@ export function createPourMaterial(sceneTexture: Texture, typeTexture: Texture) 
       uPointer: { value: new Vector2(.5, .5) },
       uSpout: { value: new Vector2() },
       uLanding: { value: new Vector2() },
-      uPaper: { value: new Color('#f4efe6') },
+      uPaper: { value: new Color('#f3ede2') },
       uInk: { value: new Color('#171310') },
       uRenderPass: { value: 0 },
+      uHasObjects: { value: true },
       uStir: { value: 0 },
       uTime: { value: 0 },
       uProgress: { value: 0 },
@@ -177,6 +178,7 @@ export function createPourMaterial(sceneTexture: Texture, typeTexture: Texture) 
       uniform vec3 uPaper;
       uniform vec3 uInk;
       uniform int uRenderPass;
+      uniform bool uHasObjects;
       uniform float uStir;
       uniform float uTime;
       uniform float uProgress;
@@ -210,19 +212,10 @@ export function createPourMaterial(sceneTexture: Texture, typeTexture: Texture) 
           float fiber = hash(floor(uv * uResolution)) - .5;
           float pulp = noise(uv * vec2(530.0, 810.0)) - .5;
           float broadGrain = noise(uv * vec2(73.0, 105.0)) - .5;
-          vec3 paper = uPaper * (1.0 + fiber * .035 + pulp * .027 + broadGrain * .019);
+          vec3 paper = uPaper * (1.0 + fiber * .030 + pulp * .024 + broadGrain * .014);
           vec2 key = (uv - vec2(.72, .66)) * vec2(aspect, 1.0);
-          paper *= 1.0 - smoothstep(.08, 1.6, length(key)) * .08;
-          // Soft shadows on the paper follow the hanging bottle and then the glass.
-          float shadowDrop = .17 + .12 * smoothstep(.52, .82, aspect);
-          vec2 shadowPosition = mix(vec2(uSpout.x + .06, .31), uLanding - vec2(-.035, shadowDrop),
-                                    smoothstep(.75, .88, p));
-          vec2 shadowUv = (uv - shadowPosition) * vec2(aspect * 6.0, 13.0);
-          float shadow = exp(-dot(shadowUv, shadowUv)) * .13
-                       * (1.0 - smoothstep(.16, .28, p) + smoothstep(.76, .90, p));
-          paper *= 1.0 - shadow;
           float dryType = texture(tType, uv).a;
-          vec4 objects = uRenderPass == 1 ? vec4(0.0) : texture(tObjects, uv);
+          vec4 objects = uRenderPass == 1 || !uHasObjects ? vec4(0.0) : texture(tObjects, uv);
           vec3 dry = objectsOver(mix(paper, uInk, dryType), objects, 1.0);
           color = dry;
 
@@ -244,7 +237,8 @@ export function createPourMaterial(sceneTexture: Texture, typeTexture: Texture) 
               sin(uv.x * 32.0 - uv.y * 8.0 + t * 1.2) * (.0025 + lens * .44)
             ) + vec2(-pointerOffset.y, pointerOffset.x / aspect) * touch * .19;
             vec2 refracted = uv + distortion - vec2(uv.x - .55, uv.y - line) * (lens * .9 + .014);
-            float wetType = texture(tType, clamp(refracted, 0.0, 1.0)).a;
+            vec2 typeUV = clamp(mix(uv, refracted, .66), 0.0, 1.0);
+            float wetType = texture(tType, typeUV).a;
             float cream = smoothstep(.45, .51, p) * (1.0 - smoothstep(.75, .82, p));
             if (cream > .001) {
               float dye = texture(tCream, uv + distortion * .30).r;
@@ -252,17 +246,20 @@ export function createPourMaterial(sceneTexture: Texture, typeTexture: Texture) 
               vec3 oat = mix(vec3(.32, .129, .043), vec3(.88, .66, .44), smoothstep(.17, .84, dye));
               brew = mix(brew, oat, amount);
             }
-            vec4 through = uRenderPass == 1 ? vec4(0.0) : texture(tObjects, clamp(refracted, 0.0, 1.0));
-            vec2 touchup = vec2(pixel * 2.75 / aspect, pixel * 2.75);
-            float nearType = max(wetType, max(
-              max(texture(tType, refracted + vec2(touchup.x, 0.0)).a,
-                  texture(tType, refracted - vec2(touchup.x, 0.0)).a),
-              max(texture(tType, refracted + vec2(0.0, touchup.y)).a,
-                  texture(tType, refracted - vec2(0.0, touchup.y)).a)
-            ));
-            // Keep a fine dark key around cream lettering where the dye runs pale.
+            vec4 through = uRenderPass == 1 || !uHasObjects ? vec4(0.0) : texture(tObjects, clamp(refracted, 0.0, 1.0));
             float brightness = dot(brew, vec3(.2126, .7152, .0722));
-            brew *= 1.0 - .70 * nearType * smoothstep(.115, .31, brightness);
+            float nearType = wetType;
+            if (brightness > .105) {
+              // Only trace the narrow band around lettering where the cream runs pale.
+              vec2 keyWidth = vec2(pixel * 2.4 / aspect, pixel * 2.4);
+              nearType = max(nearType, max(
+                max(texture(tType, typeUV + vec2(keyWidth.x, 0.0)).a,
+                    texture(tType, typeUV - vec2(keyWidth.x, 0.0)).a),
+                max(texture(tType, typeUV + vec2(0.0, keyWidth.y)).a,
+                    texture(tType, typeUV - vec2(0.0, keyWidth.y)).a)
+              ));
+              brew *= 1.0 - .74 * nearType * smoothstep(.105, .28, brightness);
+            }
             // The refracted title is behind the floating beans and is re-inked in cream.
             vec3 submerged = mix(brew, uPaper, wetType * .98);
             through.rgb *= vec3(.55, .28, .15) * (.62 + amber * .38);

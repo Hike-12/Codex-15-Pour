@@ -81,13 +81,15 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
     loadObjects(),
     document.fonts.load('400 128px "Instrument Serif"'),
     document.fonts.load('italic 400 128px "Instrument Serif"'),
+    document.fonts.load('400 11px "IBM Plex Mono"'),
+    document.fonts.load('500 11px "IBM Plex Mono"'),
   ])
 
   const renderer = new WebGLRenderer({ canvas, context, alpha: false })
   renderer.setClearColor(0x000000, 0)
   renderer.toneMapping = ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.06
-  renderer.transmissionResolutionScale = .63
+  renderer.toneMappingExposure = 1.01
+  renderer.transmissionResolutionScale = .57
   const scene = new Scene()
   const camera = new OrthographicCamera(-1, 1, 2.5, -2.5, .1, 30)
   camera.position.z = 9
@@ -96,13 +98,13 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
   const pmrem = new PMREMGenerator(renderer)
   const environment = pmrem.fromScene(room, .025)
   scene.environment = environment.texture
-  scene.environmentIntensity = .79
+  scene.environmentIntensity = .72
   room.dispose()
   pmrem.dispose()
 
-  const key = new DirectionalLight(0xffecd4, 2.05)
+  const key = new DirectionalLight(0xffecd4, 1.93)
   key.position.set(-3.5, 5, 6)
-  const rim = new DirectionalLight(0xffbf85, 2.35)
+  const rim = new DirectionalLight(0xffbf85, 1.93)
   rim.position.set(4, 2.5, -2)
   scene.add(key, rim)
 
@@ -197,6 +199,9 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
   let ready = false
   let needsDraw = true
   let creamWasActive = false
+  let lastCreamTime = -1
+  let lastObjectsTime = -1
+  let hasDryPaper = false
   let lastProgress = -1
   let lastTime = 0
   let level = -.1
@@ -222,6 +227,7 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
         bounds.top - frameRect.top + leading + metrics.fontBoundingBoxAscent)
     }
     typeTexture.needsUpdate = true
+    hasDryPaper = false
     needsDraw = true
   }
 
@@ -247,7 +253,7 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
     nitro.glass.material.uniforms.uScale.value = renderer.getPixelRatio()
     typeCanvas.width = bufferSize.x
     typeCanvas.height = bufferSize.y
-    density.setSize(compact ? 240 : 432, 288)
+    density.setSize(compact ? 224 : 348, 236)
     nextDensity.setSize(density.width, density.height)
     creamWasActive = false
     worldWidth = 5 * width / height
@@ -285,13 +291,16 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
       return
     }
     const seed = !creamWasActive || Math.abs(progress - lastProgress) > .08
+    const elapsed = time - lastCreamTime
+    if (!seed && time > 0 && elapsed < .027) return
+    lastCreamTime = time
     const uniforms = cream.uniforms
     uniforms.tPrevious.value = density.texture
     uniforms.uPointer.value.copy(pointer)
     uniforms.uPush.value.copy(push)
     uniforms.uStir.value = stir
     uniforms.uTime.value = time
-    uniforms.uDt.value = dt
+    uniforms.uDt.value = seed || time === 0 ? dt : Math.min(elapsed, .072)
     uniforms.uLevel.value = level
     uniforms.uProgress.value = progress
     uniforms.uSeed.value = seed ? 1 : 0
@@ -316,6 +325,7 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
       if (document.hidden || context.isContextLost()) return
       const progress = frame.progress
       if (frame.time === 0 && progress === lastProgress && !needsDraw) return
+      const layoutChanged = needsDraw
       needsDraw = false
       const dt = frame.time ? Math.max(.008, Math.min(.035, frame.time - lastTime)) : 1 / 60
       lastTime = frame.time
@@ -332,10 +342,10 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
       }
 
       const tip = ease(.012, .124, progress)
-      const lift = ease(.18, .36, progress)
+      const lift = ease(.153, .265, progress)
       bottlePivot.visible = lift < .999
-      const bottleX = layoutX(.755) + tip * .063 + lift * .16
-      const bottleY = .475 + wideView * .07 + tip * .14 + lift * .67
+      const bottleX = layoutX(.755) + tip * .063 + lift * .30
+      const bottleY = .475 + wideView * .07 + tip * .14 + lift * .83
       bottlePivot.position.set(xWorld(bottleX), yWorld(bottleY) + Math.sin(time * 1.24) * .036, .28)
       bottlePivot.scale.setScalar(MathUtils.clamp(worldWidth * layoutWidth * .40, .43, .70 + wideView * .34))
       bottlePivot.rotation.set(.10 + tip * .21, -.16 - tip * .13, -.175 + tip * 1.94)
@@ -393,6 +403,8 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
       }
 
       const uniforms = surface.uniforms
+      const hasObjects = finish || bottlePivot.visible || beans.visible
+      uniforms.uHasObjects.value = hasObjects
       uniforms.uProgress.value = progress
       uniforms.uLevel.value = level
       uniforms.uVelocity.value = velocity
@@ -402,11 +414,12 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
       if (!finish) {
         const lipX = (projected.x + 1) / 2
         const lipY = (projected.y + 1) / 2
-        const streamToPool = ease(.20, .36, progress)
-        const sourceX = lipX + (.62 - lipX) * streamToPool
+        const streamToPool = ease(.165, .265, progress)
+        const sourceX = lipX + ((compact ? 1.035 : .82) - lipX) * streamToPool
         const sourceY = Math.min(1.07, lipY + (1.05 - lipY) * streamToPool)
         uniforms.uSpout.value.set(sourceX, sourceY)
-        const landX = sourceX + .072 + tip * .025
+        const lipLanding = lipX + .072 + tip * .025
+        const landX = lipLanding + (.87 - lipLanding) * streamToPool
         uniforms.uLanding.value.set(landX, Math.min(sourceY - .04, Math.max(.015, lineAt(landX) - .02)))
       } else {
         uniforms.uSpout.value.set(1.045, 1 - headerEdge + .017)
@@ -429,9 +442,13 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
 
       if (finish) {
         // Each transmission pass refracts the preceding layer, including the live shader.
-        uniforms.uRenderPass.value = 1
-        renderer.setRenderTarget(paperTarget)
-        renderer.render(composite, quadCamera)
+        const dry = level < -.12
+        if (!dry || !hasDryPaper) {
+          uniforms.uRenderPass.value = 1
+          renderer.setRenderTarget(paperTarget)
+          renderer.render(composite, quadCamera)
+          hasDryPaper = dry
+        }
 
         scene.background = paperTarget.texture
         glass.visible = false
@@ -445,8 +462,15 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
       } else {
         scene.background = null
       }
-      renderer.setRenderTarget(objectsTarget)
-      renderer.render(scene, camera)
+      // The idle bottle drifts less than a pixel between updates. Keep the liquid and
+      // text at full refresh, and always update the geometry while the user scrolls.
+      const drawObjects = hasObjects && (finish || beans.visible || layoutChanged
+        || progress !== lastProgress || time - lastObjectsTime >= .029)
+      if (drawObjects) {
+        renderer.setRenderTarget(objectsTarget)
+        renderer.render(scene, camera)
+        lastObjectsTime = time
+      }
 
       uniforms.uRenderPass.value = finish ? 2 : 0
       nitro.pool.visible = !finish && bubbles.uActivity.value > .001

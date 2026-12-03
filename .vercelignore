@@ -1,0 +1,4 @@
+.artifacts/
+.npm-cache/
+test-results/
+playwright-report/

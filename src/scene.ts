@@ -186,11 +186,13 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
   const motion = new Vector2()
   const projected = new Vector3()
   const layout = headline.closest('.grid')!
+  const header = layout.querySelector('.site-header')!
   let frameRect = canvas.getBoundingClientRect()
   let worldWidth = 5
   let compact = false
   let layoutLeft = 0
   let layoutWidth = 1
+  let headerEdge = 0
   let wideView = 1
   let ready = false
   let needsDraw = true
@@ -230,6 +232,7 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
     const content = layout.getBoundingClientRect()
     layoutLeft = (content.left - frameRect.left) / width
     layoutWidth = content.width / width
+    headerEdge = (header.getBoundingClientRect().bottom - frameRect.top) / height
     compact = width < 641
     wideView = ease(.59, 1.13, width / height)
     const pixelRatio = Math.min(window.devicePixelRatio, 1.5)
@@ -406,7 +409,7 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
         const landX = sourceX + .072 + tip * .025
         uniforms.uLanding.value.set(landX, Math.min(sourceY - .04, Math.max(.015, lineAt(landX) - .02)))
       } else {
-        uniforms.uSpout.value.set(compact ? 1.00 : .94, compact ? 1.08 : 1.03)
+        uniforms.uSpout.value.set(1.045, 1 - headerEdge + .017)
         uniforms.uLanding.value.set(glassX - .045, glassY + glassScale * (.34 + fill) / 5)
       }
 

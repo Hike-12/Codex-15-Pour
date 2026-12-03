@@ -11,15 +11,7 @@ const beats = [
 
 const models = ['coldbrew-bottle.glb', 'rocks-glass.glb', 'ice-cubes.glb', 'coffee-bean.glb']
 
-async function scrollToPercent(page: Page, percent: number) {
-  await page.evaluate(value => {
-    const max = document.documentElement.scrollHeight - window.innerHeight
-    window.scrollTo({ top: max * value / 100, behavior: 'instant' })
-  }, percent)
-  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', String(percent))
-}
-
-test('the production pour loads the models and renders every chapter', async ({ page }, info) => {
+function observePage(page: Page) {
   const errors: string[] = []
   const modelsLoaded = new Set<string>()
   page.on('pageerror', error => errors.push(error.message))
@@ -30,9 +22,26 @@ test('the production pour loads the models and renders every chapter', async ({ 
     }
   })
   page.on('response', response => {
-    const name = new URL(response.url()).pathname.split('/').pop() ?? ''
+    const path = new URL(response.url()).pathname
+    if (response.status() === 404 || (/^\/models\/.+\.glb$/.test(path) && !response.ok())) {
+      errors.push(`${response.status()} ${path}`)
+    }
+    const name = path.split('/').pop() ?? ''
     if (response.ok() && models.includes(name)) modelsLoaded.add(name)
   })
+  return { errors, modelsLoaded }
+}
+
+async function scrollToPercent(page: Page, percent: number) {
+  await page.evaluate(value => {
+    const max = document.documentElement.scrollHeight - window.innerHeight
+    window.scrollTo({ top: max * value / 100, behavior: 'instant' })
+  }, percent)
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', String(percent))
+}
+
+test('the production pour loads the models and renders every chapter', async ({ page }, info) => {
+  const { errors, modelsLoaded } = observePage(page)
 
   await page.addInitScript(() => {
     const drawArrays = WebGL2RenderingContext.prototype.drawArrays
@@ -87,6 +96,136 @@ test('the production pour loads the models and renders every chapter', async ({ 
   await page.mouse.wheel(0, 850)
   await expect.poll(async () => Number(await page.getByRole('progressbar').getAttribute('aria-valuenow'))).toBeGreaterThan(2)
   expect(errors).toEqual([])
+})
+
+test('sound starts only on opt-in and clinks once per arrival at the glass', async ({ page }) => {
+  const { errors } = observePage(page)
+  await page.addInitScript(() => {
+    const Audio = window.AudioContext
+    window.AudioContext = class extends Audio {
+      constructor() {
+        super()
+        document.documentElement.dataset.audioCreated = 'true'
+        this.addEventListener('statechange', () => {
+          document.documentElement.dataset.audioState = this.state
+        })
+      }
+    }
+    const start = OscillatorNode.prototype.start
+    OscillatorNode.prototype.start = function (when) {
+      const html = document.documentElement
+      html.dataset.clinkVoices = String(Number(html.dataset.clinkVoices ?? 0) + 1)
+      start.call(this, when)
+    }
+    const filters = new WeakSet<AudioParam>()
+    const createFilter = BaseAudioContext.prototype.createBiquadFilter
+    BaseAudioContext.prototype.createBiquadFilter = function () {
+      const filter = createFilter.call(this)
+      filters.add(filter.frequency)
+      return filter
+    }
+    const envelope = AudioParam.prototype.setTargetAtTime
+    AudioParam.prototype.setTargetAtTime = function (value, time, constant) {
+      if (filters.has(this) && value > 585) document.documentElement.dataset.flowPitch = 'moving'
+      return envelope.call(this, value, time, constant)
+    }
+  })
+  await page.goto('/')
+  await expect(page.locator('canvas')).toHaveAttribute('data-state', 'ready')
+  const button = page.getByRole('button', { name: 'Sound' })
+  await expect(button).toHaveText('Sound: off')
+  await expect(page.locator('html')).not.toHaveAttribute('data-audio-created', 'true')
+  await button.click()
+  await expect(button).toHaveAttribute('aria-pressed', 'true')
+  await expect(button).toHaveText('Sound: on')
+  await page.mouse.move(1100, 420)
+  await page.mouse.wheel(0, 680)
+  await expect(page.locator('html')).toHaveAttribute('data-flow-pitch', 'moving')
+  const finish = page.getByRole('button', { name: '04 Finish' })
+  await finish.click()
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '93')
+  await expect(page.locator('html')).toHaveAttribute('data-clink-voices', '3')
+  await finish.click()
+  await expect(page.locator('html')).toHaveAttribute('data-clink-voices', '3')
+  await page.getByRole('button', { name: 'Replay the pour' }).click()
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0')
+  await finish.click()
+  await expect(page.locator('html')).toHaveAttribute('data-clink-voices', '6')
+  await button.click()
+  await expect(button).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('html')).toHaveAttribute('data-audio-state', 'suspended')
+  expect(errors).toEqual([])
+})
+
+test.describe('touch viewports', () => {
+  test.use({ isMobile: true, hasTouch: true, deviceScaleFactor: 3 })
+
+  for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }]) {
+    test(`touch swipe drives the pour at ${viewport.width}x${viewport.height}`, async ({ page }, info) => {
+      const { errors, modelsLoaded } = observePage(page)
+      await page.setViewportSize(viewport)
+      await page.addInitScript(() => {
+        const progressLocations = new WeakSet<WebGLUniformLocation>()
+        const uniformLocation = WebGL2RenderingContext.prototype.getUniformLocation
+        WebGL2RenderingContext.prototype.getUniformLocation = function (program, name) {
+          const location = uniformLocation.call(this, program, name)
+          if (name === 'uVelocity' && location) progressLocations.add(location)
+          return location
+        }
+        const uniformValue = WebGL2RenderingContext.prototype.uniform1f
+        WebGL2RenderingContext.prototype.uniform1f = function (location, value) {
+          if (location && progressLocations.has(location) && Math.abs(value) > .055) {
+            document.documentElement.dataset.swipeVelocity = 'active'
+          }
+          uniformValue.call(this, location, value)
+        }
+      })
+      await page.goto('/')
+      const canvas = page.locator('canvas')
+      await expect(canvas).toHaveAttribute('data-state', 'ready')
+      expect([...modelsLoaded].sort()).toEqual([...models].sort())
+      expect(await canvas.evaluate(element => element.width / element.clientWidth)).toBeLessThanOrEqual(1.5)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width)
+      const sound = page.getByRole('button', { name: 'Sound' })
+      await expect(sound).toBeInViewport()
+      await page.screenshot({ scale: 'css', path: info.outputPath('hero.png') })
+      await sound.tap()
+      await expect(sound).toHaveAttribute('aria-pressed', 'true')
+      await sound.tap()
+      await expect(sound).toHaveAttribute('aria-pressed', 'false')
+
+      const cdp = await page.context().newCDPSession(page)
+      const x = Math.round(viewport.width * .58)
+      const startY = Math.round(viewport.height * .74)
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: startY }] })
+      for (let step = 1; step <= 10; step++) {
+        const y = startY - Math.round(step * viewport.height * .047)
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] })
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await cdp.detach()
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(35)
+      await expect(page.locator('html')).toHaveAttribute('data-swipe-velocity', 'active')
+      // On a real touch device the first tap during momentum interrupts the swipe.
+      await page.evaluate(() => new Promise<void>(resolve => {
+        let previous = window.scrollY
+        let quietFrames = 0
+        function sample() {
+          const current = window.scrollY
+          quietFrames = current === previous ? quietFrames + 1 : 0
+          previous = current
+          if (quietFrames === 8) resolve()
+          else requestAnimationFrame(sample)
+        }
+        requestAnimationFrame(sample)
+      }))
+      await page.getByRole('button', { name: '04 Finish' }).tap()
+      await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '93')
+      await expect(page.getByRole('region', { name: 'Tasting and ordering' })).toBeInViewport()
+      await page.screenshot({ scale: 'css', path: info.outputPath('finish.png') })
+      expect(errors).toEqual([])
+    })
+  }
 })
 
 test('the grid fits a portrait viewport with reduced-motion navigation', async ({ page }, info) => {

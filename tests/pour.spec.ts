@@ -3,17 +3,21 @@ import { expect, test, type Page } from '@playwright/test'
 const beats = [
   { percent: 0, heading: 'Brightside', copy: '18-hour cold extraction. Poured slow.' },
   { percent: 10, heading: 'Brightside', copy: '18-hour cold extraction. Poured slow.' },
-  { percent: 35, heading: 'Single Origin', copy: 'Huila, Colombia · Washed · 1,850m' },
+  { percent: 25, heading: 'Single Origin', copy: 'Huila, Colombia · Washed · 1,850m' },
+  { percent: 50, heading: 'Oat & Nitro', copy: 'Velvet texture, zero bitterness.' },
   { percent: 65, heading: 'Oat & Nitro', copy: 'Velvet texture, zero bitterness.' },
+  { percent: 75, heading: 'Oat & Nitro', copy: 'Velvet texture, zero bitterness.' },
   { percent: 90, heading: 'Over Ice', copy: 'Serve at 4°C.' },
   { percent: 100, heading: 'Over Ice', copy: 'Serve at 4°C.' },
 ] as const
 
 const models = ['coldbrew-bottle.glb', 'rocks-glass.glb', 'ice-cubes.glb', 'coffee-bean.glb']
+const forbiddenCopy = /[\u2013\u2014;]|\b(crafted|elevate|artisan|experience|journey|seamless|unleash)\b/i
 
 function observePage(page: Page) {
   const errors: string[] = []
   const modelsLoaded = new Set<string>()
+  const googleFonts = new Set<string>()
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => {
     const body = message.text()
@@ -28,8 +32,11 @@ function observePage(page: Page) {
     }
     const name = path.split('/').pop() ?? ''
     if (response.ok() && models.includes(name)) modelsLoaded.add(name)
+    if (response.ok() && new URL(response.url()).hostname === 'fonts.gstatic.com' && path.endsWith('.woff2')) {
+      googleFonts.add(name)
+    }
   })
-  return { errors, modelsLoaded }
+  return { errors, modelsLoaded, googleFonts }
 }
 
 async function scrollToPercent(page: Page, percent: number) {
@@ -41,7 +48,7 @@ async function scrollToPercent(page: Page, percent: number) {
 }
 
 test('the production pour loads the models and renders every chapter', async ({ page }, info) => {
-  const { errors, modelsLoaded } = observePage(page)
+  const { errors, modelsLoaded, googleFonts } = observePage(page)
 
   await page.addInitScript(() => {
     const drawArrays = WebGL2RenderingContext.prototype.drawArrays
@@ -57,9 +64,27 @@ test('the production pour loads the models and renders every chapter', async ({ 
   expect(page.viewportSize()).toEqual({ width: 1440, height: 900 })
   await expect(page.locator('canvas')).toHaveAttribute('data-state', 'ready')
   expect([...modelsLoaded].sort()).toEqual([...models].sort())
-  expect(await page.evaluate(() => document.fonts.check('400 128px "Instrument Serif"'))).toBe(true)
-  await page.getByRole('button', { name: '01 Extraction' }).hover()
-  await expect(page.locator('#cursor')).toHaveText('EXPLORE')
+  expect(googleFonts.size).toBe(4)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('DOM.enable')
+  await cdp.send('CSS.enable')
+  const { root } = await cdp.send('DOM.getDocument')
+  async function fontsFor(selector: string) {
+    const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector })
+    const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId })
+    return fonts
+  }
+  for (const [selector, family] of [
+    ['.headline span:first-child', 'Instrument Serif'],
+    ['.steep', 'IBM Plex Mono'],
+    ['.kicker span', 'IBM Plex Mono Medium'],
+  ]) {
+    const fonts = await fontsFor(selector)
+    expect(fonts.map(font => [font.familyName, font.isCustomFont])).toEqual([[family, true]])
+  }
+  await page.mouse.move(1050, 280)
+  await expect(page.locator('body')).toHaveClass(/has-cursor/)
+  await expect(page.locator('#cursor')).toHaveText('')
   await page.mouse.move(1380, 60)
 
   for (const { percent, heading, copy } of beats) {
@@ -67,7 +92,7 @@ test('the production pour loads the models and renders every chapter', async ({ 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading)
     await expect(page.locator('#chapter-copy')).toHaveText(copy)
     await expect(page.locator('canvas')).toHaveAttribute('data-state', 'ready')
-    expect(await page.locator('body').innerText()).not.toMatch(/[\u2013\u2014;]/)
+    expect(await page.locator('body').innerText()).not.toMatch(forbiddenCopy)
     await page.screenshot({ path: info.outputPath(`pour-${percent}.png`) })
     if (percent === 65) {
       await expect(page.locator('html')).toHaveAttribute('data-pool-point-count', '1500')
@@ -79,16 +104,22 @@ test('the production pour loads the models and renders every chapter', async ({ 
     }
     if (percent === 90) await expect(page.locator('html')).toHaveAttribute('data-glass-point-count', '1500')
   }
+  const iceFonts = await fontsFor('.headline .sensory')
+  expect(iceFonts.map(font => [font.familyName, font.isCustomFont])).toEqual([['Instrument Serif', true]])
+  expect(iceFonts[0].postScriptName).toMatch(/italic/i)
+  await cdp.detach()
 
   await expect(page.getByRole('region', { name: 'Tasting and ordering' })).toBeVisible()
   await page.getByRole('button', { name: 'Brew Guide' }).click()
   const guide = page.getByRole('dialog', { name: 'Brew Guide' })
   await expect(guide.getByRole('listitem')).toHaveCount(3)
+  expect(await guide.innerText()).not.toMatch(forbiddenCopy)
   await page.keyboard.press('Escape')
   await expect(guide).toBeHidden()
   await page.getByRole('button', { name: 'Order a 6-Pack' }).click()
   const order = page.getByRole('dialog', { name: 'Order a 6-Pack' })
-  await expect(order.getByText('Online ordering is currently unavailable.')).toBeVisible()
+  await expect(order.getByText('Online orders unavailable.')).toBeVisible()
+  expect(await order.innerText()).not.toMatch(forbiddenCopy)
   await order.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'Replay the pour' }).click()
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0')
@@ -193,6 +224,13 @@ test.describe('touch viewports', () => {
       await expect(sound).toHaveAttribute('aria-pressed', 'true')
       await sound.tap()
       await expect(sound).toHaveAttribute('aria-pressed', 'false')
+
+      for (const percent of [25, 50, 75, 100]) {
+        await scrollToPercent(page, percent)
+        expect(await page.locator('body').innerText()).not.toMatch(forbiddenCopy)
+        await page.screenshot({ scale: 'css', path: info.outputPath(`pour-${percent}.png`) })
+      }
+      await scrollToPercent(page, 0)
 
       const cdp = await page.context().newCDPSession(page)
       const x = Math.round(viewport.width * .58)

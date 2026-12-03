@@ -4,7 +4,7 @@ import 'lenis/dist/lenis.css'
 import './styles.css'
 import { createPourAudio } from './audio'
 import { createPourScroll } from './scroll'
-import { createScene } from './scene'
+import type { createScene } from './scene'
 
 const chapters = [
   {
@@ -44,6 +44,7 @@ const chapters = [
 const runway = document.querySelector<HTMLElement>('#experience')!
 const viewport = document.querySelector<HTMLElement>('#viewport')!
 const canvas = document.querySelector<HTMLCanvasElement>('#pour-canvas')!
+const stage = document.querySelector<HTMLElement>('.studio')!
 const audio = createPourAudio(document.querySelector<HTMLButtonElement>('#sound-toggle')!)
 const kicker = document.querySelector('#chapter-kicker span')!
 const title = document.querySelector<HTMLElement>('#chapter-title')!
@@ -62,6 +63,7 @@ const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)')
 let contrastCenters: Array<{ element: HTMLElement; x: number; y: number }> = []
 let active = 0
 let displayedPercent = -1
+let posterOpacity = 1
 let studio: Awaited<ReturnType<typeof createScene>> = null
 let disposed = false
 let cursorX = 0
@@ -115,6 +117,12 @@ const scroll = createPourScroll(runway, motionPreference.matches, frame => {
     showChapter(index)
   }
   studio?.render(frame)
+  const reveal = Math.min(1, Math.max(0, (frame.progress - .007) / .04))
+  const opacity = canvas.dataset.state === 'ready' ? 1 - reveal : 1
+  if (opacity !== posterOpacity) {
+    posterOpacity = opacity
+    stage.style.setProperty('--poster', String(opacity))
+  }
   if (studio && canvas.dataset.state === 'ready') {
     contrastCenters.forEach(({ element, x, y }) => {
       element.classList.toggle('on-liquid', studio!.isWet(x, y))
@@ -155,19 +163,20 @@ viewport.addEventListener('pointermove', event => {
   cursorX = event.clientX
   cursorY = event.clientY
   cursorOnLink = event.target instanceof Element && Boolean(event.target.closest('a, button'))
+  document.body.classList.toggle('over-control', cursorOnLink)
   cursor.style.transform = `translate3d(${cursorX}px, ${cursorY}px, 0)`
   if (!cursorVisible) document.body.classList.add('has-cursor')
   cursorVisible = true
 }, options)
 function hideCursor() {
-  document.body.classList.remove('has-cursor')
+  document.body.classList.remove('has-cursor', 'over-control')
   cursorVisible = false
 }
 viewport.addEventListener('pointerleave', hideCursor, options)
 window.addEventListener('blur', hideCursor, options)
 
 measureContrast()
-void createScene(canvas, title).then(result => {
+void import('./scene').then(({ createScene }) => createScene(canvas, title, stage)).then(result => {
   if (disposed) result?.dispose()
   else {
     studio = result

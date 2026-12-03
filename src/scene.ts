@@ -2,8 +2,8 @@ import {
   ACESFilmicToneMapping, BufferAttribute, CanvasTexture, Color, CylinderGeometry, DataTexture,
   DirectionalLight, FrontSide, Group, HalfFloatType, InstancedMesh, LinearFilter, LinearSRGBColorSpace,
   LoadingManager, MathUtils, Mesh, MeshPhysicalMaterial, Object3D,
-  OrthographicCamera, PlaneGeometry, PMREMGenerator, Scene, UnsignedByteType, Vector2,
-  Vector3, WebGLRenderer, WebGLRenderTarget,
+  OrthographicCamera, PlaneGeometry, PMREMGenerator, Scene, SRGBColorSpace, TextureLoader,
+  UnsignedByteType, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget,
 } from 'three'
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -68,7 +68,7 @@ function makeGlassThicknessMap(glass: Group) {
   return map
 }
 
-export async function createScene(canvas: HTMLCanvasElement, headline: HTMLElement) {
+export async function createScene(canvas: HTMLCanvasElement, headline: HTMLElement, stage: HTMLElement) {
   const context = canvas.getContext('webgl2', {
     alpha: false, antialias: false, powerPreference: 'high-performance',
   })
@@ -102,16 +102,17 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
   room.dispose()
   pmrem.dispose()
 
-  const key = new DirectionalLight(0xffecd4, 1.93)
+  const key = new DirectionalLight(0xffecd4, 1.73)
   key.position.set(-3.5, 5, 6)
-  const rim = new DirectionalLight(0xffbf85, 1.93)
+  const rim = new DirectionalLight(0xffd7a6, 2.15)
   rim.position.set(4, 2.5, -2)
   scene.add(key, rim)
 
   setPhysical(bottle, material => {
     if (material.name === 'Roasted cold brew') {
       material.transmission = 0
-      material.color.set('#36160b')
+      material.color.set('#21100a')
+      material.roughness = .26
     }
   })
   const bottlePivot = new Group()
@@ -128,20 +129,21 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
   const glassThickness = makeGlassThicknessMap(glass)
   setPhysical(glass, material => {
     // The pressed base uses full thickness. The sidewalls carry a shorter optical path.
-    material.setValues({ ...crystal, thicknessMap: glassThickness, envMapIntensity: .63 })
-    material.color.set('#fffcf6')
+    material.setValues({ ...crystal, thicknessMap: glassThickness, envMapIntensity: .80 })
+    material.color.set('#fffdfa')
   })
   setPhysical(ice, material => {
     material.setValues(crystal)
-    material.color.set('#e3edf0')
-    material.clearcoat = .25
+    material.color.set('#f7f5ef')
+    material.clearcoat = .35
   })
   const coffeeBody = new MeshPhysicalMaterial({
-    color: new Color('#391508'), roughness: .23, ior: 1.34, clearcoat: .44,
+    color: new Color('#2b0e04'), roughness: .46, ior: 1.34,
+    specularIntensity: .18, envMapIntensity: .3,
   })
   const coffeeTop = new MeshPhysicalMaterial({
-    color: new Color('#492010'), roughness: .41, ior: 1.34,
-    specularIntensity: .37, envMapIntensity: .48,
+    color: new Color('#411708'), roughness: .36, ior: 1.34,
+    specularIntensity: .30, envMapIntensity: .42,
   })
   const coffee = new Mesh(new CylinderGeometry(.682, .65, 1, 80), [coffeeBody, coffeeTop, coffeeBody])
   const nitro = createNitro()
@@ -172,6 +174,19 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
   const typeContext = typeCanvas.getContext('2d')!
   const typeTexture = new CanvasTexture(typeCanvas)
   const surface = createPourMaterial(objectsTarget.texture, typeTexture)
+  const textureLoader = new TextureLoader()
+  const studioTextures = ([
+    ['roast', surface.uniforms.tRoast, surface.uniforms.uHasRoast],
+    ['oat', surface.uniforms.tOat, surface.uniforms.uHasOat],
+  ] as const).map(([name, sampler, availability]) => {
+    const texture = textureLoader.load(`/studio/${name}.webp`, () => {
+      availability.value = true
+      needsDraw = true
+    }, undefined, () => {})
+    texture.colorSpace = SRGBColorSpace
+    sampler.value = texture
+    return texture
+  })
   const cream = createCreamMaterial()
   let density = new WebGLRenderTarget(1, 1, { depthBuffer: false, stencilBuffer: false })
   let nextDensity = density.clone()
@@ -189,13 +204,12 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
   const projected = new Vector3()
   const layout = headline.closest('.grid')!
   const header = layout.querySelector('.site-header')!
+  const footer = layout.querySelector('.scroll-footer')!
+  const stageBounds = new Vector4()
+  const field = new Vector2()
   let frameRect = canvas.getBoundingClientRect()
   let worldWidth = 5
   let compact = false
-  let layoutLeft = 0
-  let layoutWidth = 1
-  let headerEdge = 0
-  let wideView = 1
   let ready = false
   let needsDraw = true
   let creamWasActive = false
@@ -235,12 +249,22 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
     frameRect = canvas.getBoundingClientRect()
     const width = Math.max(1, frameRect.width)
     const height = Math.max(1, frameRect.height)
-    const content = layout.getBoundingClientRect()
-    layoutLeft = (content.left - frameRect.left) / width
-    layoutWidth = content.width / width
-    headerEdge = (header.getBoundingClientRect().bottom - frameRect.top) / height
-    compact = width < 641
-    wideView = ease(.59, 1.13, width / height)
+    const stageRect = stage.getBoundingClientRect()
+    stageBounds.set(
+      (stageRect.left - frameRect.left) / width,
+      1 - (stageRect.bottom - frameRect.top) / height,
+      (stageRect.right - frameRect.left) / width,
+      1 - (stageRect.top - frameRect.top) / height,
+    )
+    compact = stageRect.width > width * .60
+    field.set(compact ? stageBounds.y : 1 - (footer.getBoundingClientRect().top - frameRect.top) / height + .008,
+      compact ? stageBounds.w : Math.max(stageBounds.w, 1 - (header.getBoundingClientRect().bottom - frameRect.top + 8) / height))
+    surface.uniforms.uStage.value.copy(stageBounds)
+    surface.uniforms.uField.value.copy(field)
+    surface.uniforms.uStageOnly.value = compact
+    nitro.pool.material.uniforms.uPoolBounds.value.set(
+      compact ? stageBounds.x : 0, compact ? stageBounds.z : 1, field.x,
+    )
     const pixelRatio = Math.min(window.devicePixelRatio, 1.5)
     renderer.setPixelRatio(Math.min(pixelRatio, 1600 / width, 1150 / height))
     renderer.setSize(width, height, false)
@@ -277,6 +301,7 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
   }
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
+  observer.observe(stage)
   window.addEventListener('pointermove', pointerMove)
   canvas.addEventListener('webglcontextlost', contextLost)
   canvas.addEventListener('webglcontextrestored', resize)
@@ -284,7 +309,8 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
 
   const xWorld = (value: number) => (value - .5) * worldWidth
   const yWorld = (value: number) => (value - .5) * 5
-  const layoutX = (value: number) => layoutLeft + value * layoutWidth
+  const stageX = (value: number) => MathUtils.lerp(stageBounds.x, stageBounds.z, value)
+  const stageY = (value: number) => MathUtils.lerp(stageBounds.y, stageBounds.w, value)
   const lineAt = (x: number) => waterlineAt(x, level, time, velocity, pointer.x, stir)
 
   function drawCream(progress: number, dt: number) {
@@ -321,7 +347,7 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
     isWet(clientX: number, clientY: number) {
       const x = (clientX - frameRect.left) / frameRect.width
       const y = 1 - (clientY - frameRect.top) / frameRect.height
-      return y < lineAt(x)
+      return y > field.x && y < lineAt(x) && (!compact || (x > stageBounds.x && x < stageBounds.z))
     },
     render(frame: ScrollFrame) {
       if (document.hidden || context.isContextLost()) return
@@ -333,7 +359,7 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
       lastTime = frame.time
       time = frame.time
       velocity = frame.velocity
-      level = poolLevel(progress)
+      level = MathUtils.lerp(field.x, field.y, poolLevel(progress))
       if (time > 0) {
         motion.copy(pointerTarget).sub(pointer)
         pointer.addScaledVector(motion, 1 - Math.exp(-dt * 19))
@@ -345,11 +371,13 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
 
       const tip = ease(.012, .124, progress)
       const lift = ease(.153, .265, progress)
-      bottlePivot.visible = lift < .999
-      const bottleX = layoutX(.755) + tip * .063 + lift * .30
-      const bottleY = .475 + wideView * .07 + tip * .14 + lift * .83
+      const studioWidth = worldWidth * (stageBounds.z - stageBounds.x)
+      const studioHeight = 5 * (stageBounds.w - stageBounds.y)
+      bottlePivot.visible = progress > .005 && lift < .999
+      const bottleX = stageX(.50 + tip * .20 + lift * .58)
+      const bottleY = stageY(.50 + tip * .14 + lift * .65)
       bottlePivot.position.set(xWorld(bottleX), yWorld(bottleY) + Math.sin(time * 1.24) * .036, .28)
-      bottlePivot.scale.setScalar(MathUtils.clamp(worldWidth * layoutWidth * .40, .43, .70 + wideView * .34))
+      bottlePivot.scale.setScalar(Math.min(studioHeight * .247, studioWidth * .45))
       bottlePivot.rotation.set(.10 + tip * .21, -.16 - tip * .13, -.175 + tip * 1.94)
       if (cap && capPosition) {
         const unscrew = ease(.018, .094, progress)
@@ -366,17 +394,17 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
 
       const finish = progress >= .8
       const glassIn = ease(.80, .91, progress)
-      const glassX = layoutX(.733 + wideView * .046) + .12 * (1 - glassIn)
-      const glassY = .245 - wideView * .015 - .30 * (1 - glassIn)
-      const glassScale = MathUtils.clamp(worldWidth * layoutWidth * .40, .43, .84 + wideView * .68)
+      const glassX = stageX(.51 + .15 * (1 - glassIn))
+      const glassY = stageY(.237 - .36 * (1 - glassIn))
+      const glassScale = Math.min(studioHeight * .49, studioWidth * .48)
       tumbler.visible = finish
       tumbler.position.set(xWorld(glassX), yWorld(glassY), .29)
       tumbler.scale.setScalar(glassScale)
-      const fill = .04 + ease(.81, .99, progress) * .78
+      const fill = .04 + ease(.81, .99, progress) * .62
       coffee.scale.y = fill
       coffee.position.y = .24 + fill / 2
       coffee.rotation.z = -velocity * .027
-      ice.position.y = -.16 + fill * .105
+      ice.position.y = -.09 + fill * .135
       icePoses.forEach(({ cube, y, rotation }, index) => {
         const phase = index * 2.1
         cube.position.y = y + (Math.sin(time * 1.55 + phase) - Math.sin(phase)) * .018
@@ -393,7 +421,7 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
       if (beans.visible) {
         for (let index = 0; index < beans.count; index++) {
           const phase = index * 2.37
-          const x = .057 + .0974 * index + Math.sin(time * .73 + phase) * .016
+          const x = stageX(.045 + .100 * index + Math.sin(time * .73 + phase) * .017)
           const y = lineAt(x) - .026 - beanOut * .066 + Math.sin(time * 2 + phase) * .014
           beanPose.position.set(xWorld(x), yWorld(y), .32 + .045 * index)
           beanPose.rotation.set(time * .81 + phase, time * 1.19 - phase, -.23 + Math.sin(time * .96 + phase) * 1.21)
@@ -422,14 +450,14 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
         const lipX = (projected.x + 1) / 2
         const lipY = (projected.y + 1) / 2
         const streamToPool = ease(.165, .265, progress)
-        const sourceX = lipX + ((compact ? 1.035 : .82) - lipX) * streamToPool
-        const sourceY = Math.min(1.07, lipY + (1.05 - lipY) * streamToPool)
+        const sourceX = MathUtils.lerp(lipX, stageX(.86), streamToPool)
+        const sourceY = Math.min(1.07, MathUtils.lerp(lipY, stageY(1.035), streamToPool))
         uniforms.uSpout.value.set(sourceX, sourceY)
         const lipLanding = lipX + .072 + tip * .025
-        const landX = lipLanding + (.87 - lipLanding) * streamToPool
-        uniforms.uLanding.value.set(landX, Math.min(sourceY - .04, Math.max(.015, lineAt(landX) - .02)))
+        const landX = MathUtils.lerp(lipLanding, stageX(.91), streamToPool)
+        uniforms.uLanding.value.set(landX, Math.min(sourceY - .04, Math.max(stageBounds.y + .015, lineAt(landX) - .02)))
       } else {
-        uniforms.uSpout.value.set(1.045, 1 - headerEdge + .017)
+        uniforms.uSpout.value.set(stageX(.91), stageY(1.035))
         uniforms.uLanding.value.set(glassX - .045, glassY + glassScale * (.34 + fill) / 5)
       }
 
@@ -452,7 +480,7 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
       const refreshOptics = finish && (!settledGlass || sceneChanged || time - lastObjectsTime >= .029)
       if (refreshOptics) {
         // Each transmission pass refracts the preceding layer, including the live shader.
-        const dry = level < -.12
+        const dry = level < field.x - .035
         if (!dry || !hasDryPaper) {
           uniforms.uRenderPass.value = 1
           uniforms.tPaper.value = objectsTarget.texture
@@ -515,6 +543,7 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
       nitro.glass.material.dispose()
       nitro.pool.material.dispose()
       glassThickness.dispose()
+      studioTextures.forEach(texture => texture.dispose())
       typeTexture.dispose()
       environment.dispose()
       objectsTarget.dispose()

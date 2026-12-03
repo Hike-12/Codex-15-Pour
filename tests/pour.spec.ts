@@ -63,6 +63,7 @@ test('the production pour loads the models and renders every chapter', async ({ 
   await page.goto('/')
   expect(page.viewportSize()).toEqual({ width: 1440, height: 900 })
   await expect(page.locator('canvas')).toHaveAttribute('data-state', 'ready')
+  await expect(page.locator('.studio-poster')).toHaveCSS('opacity', '1')
   expect([...modelsLoaded].sort()).toEqual([...models].sort())
   expect(googleFonts.size).toBe(4)
   const cdp = await page.context().newCDPSession(page)
@@ -76,7 +77,7 @@ test('the production pour loads the models and renders every chapter', async ({ 
   }
   for (const [selector, family] of [
     ['.headline span:first-child', 'Instrument Serif'],
-    ['.steep', 'IBM Plex Mono'],
+    ['.specs .meta', 'IBM Plex Mono'],
     ['.kicker span', 'IBM Plex Mono Medium'],
   ]) {
     const fonts = await fontsFor(selector)
@@ -96,9 +97,9 @@ test('the production pour loads the models and renders every chapter', async ({ 
     await page.screenshot({ path: info.outputPath(`pour-${percent}.png`) })
     if (percent === 65) {
       await expect(page.locator('html')).toHaveAttribute('data-pool-point-count', '1500')
-      await expect(page.locator('.scroll-footer')).toHaveClass(/on-liquid/)
+      await expect(page.locator('.chapter-copy')).toHaveClass(/on-liquid/)
       await page.mouse.move(980, 490, { steps: 9 })
-      await page.mouse.move(680, 680, { steps: 9 })
+      await page.mouse.move(1110, 680, { steps: 9 })
       await expect(page.locator('#cursor')).toHaveText('STIR')
       await page.screenshot({ path: info.outputPath('pour-stir.png') })
     }

@@ -13,10 +13,9 @@
     <main id="experience" class="experience" aria-label="BRIGHTSIDE cold brew">
       <div class="viewport" id="viewport" data-chapter="0">
         <canvas id="pour-canvas" aria-hidden="true" data-state="loading"></canvas>
-        <img class="bottle-poster" src="/models/bottle-poster.webp" alt="BRIGHTSIDE apothecary cold brew bottle" />
         <div class="grid">
           <header class="site-header">
-            <a class="wordmark" href="#experience" aria-label="Brightside home">BRIGHTSIDE</a>
+            <a class="wordmark" href="#experience" aria-label="Brightside home"><span class="sunrise" aria-hidden="true"></span>BRIGHTSIDE</a>
             <nav class="navigation" aria-label="Pour chapters">
               <button type="button" data-go="0" aria-current="step">01 <span>Extraction</span></button>
               <button type="button" data-go="0.35">02 <span>Origin</span></button>
@@ -26,21 +25,31 @@
             <button class="sound-toggle annotation" id="sound-toggle" type="button" aria-label="Sound" aria-pressed="false">Sound: <span>off</span></button>
           </header>
 
-          <div class="kicker annotation" id="chapter-kicker" data-contrast><span>01 / EXTRACTION</span></div>
-          <p class="steep annotation meta" data-contrast>18H COLD STEEP</p>
-          <h1 class="headline" id="chapter-title"><span>Brightside</span><span></span></h1>
-          <p class="temper annotation meta" data-contrast>4°C SERVE</p>
-          <section class="copy" aria-label="About this pour">
-            <p id="chapter-copy" data-contrast>18-hour cold extraction. Poured slow.</p>
-            <button class="pour-button annotation" id="pour-button" type="button" data-contrast>Begin the pour</button>
-          </section>
+          <div class="editorial">
+            <div class="intro">
+              <div class="kicker annotation" id="chapter-kicker" data-contrast><span>01 / EXTRACTION</span></div>
+              <h1 class="headline" id="chapter-title"><span>Brightside</span><span></span></h1>
+              <p class="hero-subtitle"><em>Cold</em> brew.</p>
+              <p class="chapter-copy" id="chapter-copy" data-contrast>18-hour cold extraction. Poured slow.</p>
+            </div>
+            <div class="controls">
+              <button class="pour-button annotation" id="pour-button" type="button" data-contrast>Begin the pour</button>
+              <section class="tasting annotation" id="tasting" aria-label="Tasting and ordering" hidden>
+                <button type="button" data-dialog="order-details">Order a 6-Pack</button>
+                <button type="button" data-dialog="brew-guide" data-contrast>Brew Guide</button>
+              </section>
+            </div>
+            <dl class="specs annotation">
+              <div><dt class="meta">Cold steep</dt><dd class="steep">18 hours</dd></div>
+              <div><dt class="meta">Serve at</dt><dd>4°C</dd></div>
+            </dl>
+          </div>
 
-          <section class="tasting annotation" id="tasting" aria-label="Tasting and ordering" hidden>
-            <button type="button" data-dialog="order-details" data-contrast>Order a 6-Pack</button>
-            <button type="button" data-dialog="brew-guide" data-contrast>Brew Guide</button>
-          </section>
+          <figure class="studio" aria-label="The pour in motion">
+            <img class="studio-poster" src="/studio/bottle.webp" alt="BRIGHTSIDE apothecary cold brew bottle" fetchpriority="high" />
+          </figure>
 
-          <footer class="scroll-footer annotation" data-contrast>
+          <footer class="scroll-footer annotation">
             <span>SCROLL TO POUR</span>
             <div class="progress" role="progressbar" aria-label="Pour progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
               <span id="progress-fill"></span>

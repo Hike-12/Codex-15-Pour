@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f3f0e7" />
+    <meta name="description" content="BRIGHTSIDE cold brew. Follow the pour from the first dark drop to the last swirl of oat cream." />
+    <title>BRIGHTSIDE® — Cold Brew, Slow Steeped</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <main id="experience" class="experience" aria-label="BRIGHTSIDE cold brew">
+      <div class="viewport" id="viewport" data-chapter="0">
+        <header class="site-header">
+          <a class="wordmark" href="#experience" aria-label="Brightside home">
+            <span class="sun-mark" aria-hidden="true"></span>
+            <span>BRIGHTSIDE<span class="registered">®</span></span>
+          </a>
+          <nav class="navigation" aria-label="Pour chapters">
+            <button type="button" data-go="0" aria-current="step">Cold Brew</button>
+            <button type="button" data-go="0.35">The Pour</button>
+            <button type="button" data-go="0.65">The Swirl</button>
+          </nav>
+          <span class="edition"><span></span> SLOW STEEPED</span>
+        </header>
+
+        <div class="composition">
+          <section class="copy" aria-labelledby="chapter-title">
+            <div class="kicker"><span class="kicker-line"></span><span id="chapter-kicker">THE ORIGINAL COLD BREW</span></div>
+            <h1 id="chapter-title"><span>COLD </span><span>BREW<span class="headline-dot">.</span></span></h1>
+            <p id="chapter-copy">A deep roast, a slow steep, and a bright finish. Made to pour over ice and take your time with.</p>
+            <button class="pour-button" id="pour-button" type="button">
+              <span class="button-arrow" aria-hidden="true"></span><span id="button-label">Start the pour</span>
+            </button>
+          </section>
+
+          <figure class="stage" id="stage" aria-label="Amber BRIGHTSIDE bottle and a crystal rocks glass with ice">
+            <div class="stage-fallback" aria-hidden="true"></div>
+            <figcaption class="stage-caption">
+              <span class="stage-tag"><span></span> THE POUR STUDY</span>
+              <span class="stage-index" id="stage-index">01 / 04</span>
+            </figcaption>
+            <div class="stage-bottom" aria-hidden="true"><span>OVER ICE. ALWAYS.</span><span class="corner-mark"></span></div>
+          </figure>
+        </div>
+
+        <canvas id="pour-canvas" aria-hidden="true" data-state="loading"></canvas>
+
+        <footer class="scroll-footer">
+          <span class="scroll-instruction"><span class="scroll-mouse" aria-hidden="true"></span> SCROLL TO POUR</span>
+          <div class="progress" role="progressbar" aria-label="Pour progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span id="progress-fill"></span>
+          </div>
+          <span class="progress-value" id="progress-value" aria-hidden="true">00%</span>
+        </footer>
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

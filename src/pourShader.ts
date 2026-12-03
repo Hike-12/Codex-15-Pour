@@ -151,10 +151,8 @@ export function createPourMaterial(creamTexture: Texture, typeTexture: Texture) 
       uLanding: { value: new Vector2() },
       uPaper: { value: new Color('#f3ede2') },
       uInk: { value: new Color('#271b14') },
-      uGold: { value: new Color('#efb544') },
       uGlass: { value: new Vector4() },
       uFill: { value: 0 },
-      uStudioDark: { value: new Color('#2b160f') },
       uStage: { value: new Vector4() },
       uField: { value: new Vector2() },
       uStageOnly: { value: false },
@@ -177,10 +175,8 @@ export function createPourMaterial(creamTexture: Texture, typeTexture: Texture) 
       uniform vec2 uLanding;
       uniform vec3 uPaper;
       uniform vec3 uInk;
-      uniform vec3 uGold;
       uniform vec4 uGlass;
       uniform float uFill;
-      uniform vec3 uStudioDark;
       uniform vec4 uStage;
       uniform vec2 uField;
       uniform bool uStageOnly;
@@ -211,8 +207,6 @@ export function createPourMaterial(creamTexture: Texture, typeTexture: Texture) 
         float pulp = noise(uv * vec2(530.0, 810.0)) - .5;
         float broadGrain = noise(uv * vec2(73.0, 105.0)) - .5;
         vec3 paper = uPaper * (1.0 + fiber * .030 + pulp * .024 + broadGrain * .014);
-        float swirl = smoothstep(.42, .55, p) * (1.0 - smoothstep(.74, .83, p));
-        paper = mix(paper, mix(uGold, uStudioDark, swirl * .73), inStage);
         vec2 key = (uv - vec2(.72, .66)) * vec2(aspect, 1.0);
         float dryType = texture(tType, uv).a;
         vec3 dry = mix(paper, uInk, dryType);

@@ -221,8 +221,6 @@ button:focus-visible, a:focus-visible { outline: 1px solid currentColor; outline
 #pour-canvas[data-state="ready"] ~ .grid #glass-fallback { display: none; }
 #swirl-fallback { display: none; }
 [data-chapter="2"] #pour-canvas:not([data-state="ready"]) ~ .grid #swirl-fallback { display: block; }
-#pour-canvas:not([data-state="ready"]) ~ .grid .studio { background: #efb544; }
-[data-chapter="2"] #pour-canvas:not([data-state="ready"]) ~ .grid .studio { background: #683319; }
 
 .scroll-footer {
   grid-column: 1 / -1;

@@ -5,6 +5,7 @@ import '@fontsource/dm-sans/latin-700.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import 'lenis/dist/lenis.css'
 import './styles.css'
+import { createPourAudio } from './audio'
 import { createPourScroll } from './scroll'
 import { createScene } from './scene'
 
@@ -46,6 +47,7 @@ const chapters = [
 const runway = document.querySelector<HTMLElement>('#experience')!
 const viewport = document.querySelector<HTMLElement>('#viewport')!
 const canvas = document.querySelector<HTMLCanvasElement>('#pour-canvas')!
+const audio = createPourAudio(document.querySelector<HTMLButtonElement>('#sound-toggle')!)
 const kicker = document.querySelector('#chapter-kicker span')!
 const title = document.querySelector<HTMLElement>('#chapter-title')!
 const copy = document.querySelector('#chapter-copy')!
@@ -108,6 +110,7 @@ function updateCursor(progress: number) {
 }
 
 const scroll = createPourScroll(runway, motionPreference.matches, frame => {
+  audio.update(frame)
   const index = chapters.findLastIndex(chapter => frame.progress >= chapter.start)
   if (index !== active) {
     active = index
@@ -182,6 +185,7 @@ function dispose() {
   controls.abort()
   hideCursor()
   scroll.destroy()
+  audio.dispose()
   studio?.dispose()
 }
 

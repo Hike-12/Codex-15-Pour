@@ -18,7 +18,7 @@ button { color: inherit; font: inherit; }
 button:focus-visible, a:focus-visible { outline: 1px solid currentColor; outline-offset: 5px; }
 [hidden] { display: none !important; }
 
-.experience { height: 900vh; }
+.experience { height: 900vh; touch-action: pan-y pinch-zoom; }
 .viewport { position: sticky; top: 0; isolation: isolate; height: 100svh; overflow: clip; }
 .viewport::before {
   content: "";
@@ -31,7 +31,10 @@ button:focus-visible, a:focus-visible { outline: 1px solid currentColor; outline
 .grid {
   position: absolute;
   z-index: 2;
-  inset: 0 var(--gutter);
+  inset: env(safe-area-inset-top, 0px)
+    max(var(--gutter), calc(env(safe-area-inset-right, 0px) + 12px))
+    env(safe-area-inset-bottom, 0px)
+    max(var(--gutter), calc(env(safe-area-inset-left, 0px) + 12px));
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   column-gap: var(--gap);
@@ -85,7 +88,21 @@ button:focus-visible, a:focus-visible { outline: 1px solid currentColor; outline
   opacity: .64;
 }
 .navigation button[aria-current], .navigation button:hover { opacity: 1; text-decoration: underline; text-underline-offset: 5px; }
-.edition { grid-column: 11 / -1; justify-self: end; font: 500 11px/1.2 var(--mono); letter-spacing: .12em; }
+.sound-toggle {
+  grid-column: 11 / -1;
+  justify-self: end;
+  padding: 0;
+  border: 0;
+  min-height: 44px;
+  white-space: nowrap;
+  background: transparent;
+  cursor: pointer;
+  text-transform: none;
+  letter-spacing: .025em;
+}
+.sound-toggle:hover { text-decoration: underline; text-underline-offset: 5px; }
+.sound-toggle[aria-pressed="true"] span { text-decoration: underline; text-underline-offset: 5px; }
+.sound-toggle:disabled { opacity: .56; cursor: default; }
 
 .kicker { grid-column: 1 / 5; grid-row: 2; align-self: end; display: flex; align-items: center; gap: 12px; padding-bottom: 8px; }
 .kicker::before { content: ""; display: block; width: 29px; height: 1px; background: currentColor; }
@@ -217,20 +234,22 @@ dialog li + li { margin-top: .65em; }
 }
 @media (max-width: 900px) {
   .grid { grid-template-rows: 64px 12fr 23fr 32fr 24fr 54px; }
-  .navigation { grid-column: 4 / 12; }
-  .edition { display: none; }
-  .headline { font-size: clamp(105px, min(24vw, 28vh), 258px); }
+  .navigation { grid-column: 4 / 11; }
+  .headline { font-size: clamp(105px, min(24vw, 24svh), 245px); }
+  [data-chapter="0"] .headline { font-size: clamp(84px, 17vw, 154px); }
   .copy { grid-column: 1 / 6; }
+  .bottle-poster { height: clamp(280px, 54svh, 610px); }
 }
 @media (max-width: 640px) {
   :root { --gutter: 17px; --gap: 6px; }
   .grid { grid-template-rows: 52px 12fr 23fr 22fr 35fr 45px; }
-  .wordmark { grid-column: 1 / 7; font-size: 15px; }
+  .wordmark { grid-column: 1 / 6; font-size: 15px; }
   .sun-mark { width: 15px; }
-  .navigation { grid-column: 8 / -1; justify-content: flex-end; }
-  .navigation button { padding-inline: 4px; min-width: 24px; }
+  .navigation { grid-column: 6 / 10; justify-content: space-between; gap: 2px; }
+  .navigation button { padding-inline: 3px; min-width: 26px; }
   .navigation button span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
-  .headline { font-size: clamp(93px, 28.8vw, 170px); align-self: start; padding-top: 13px; gap: 0; }
+  .sound-toggle { grid-column: 10 / -1; letter-spacing: 0; }
+  .headline { font-size: clamp(88px, min(28.8vw, 16svh), 170px); align-self: start; padding-top: 13px; gap: 0; }
   .headline > span { align-self: start; }
   .headline > span + span { grid-column: 2 / -1; }
   [data-chapter="0"] .headline { font-size: clamp(65px, 23vw, 131px); }
@@ -243,7 +262,13 @@ dialog li + li { margin-top: .65em; }
   .copy p { max-width: 23ch; }
   .tasting { grid-column: 1 / -1; align-self: end; padding-bottom: 4px; gap: 18px; }
   [data-chapter="3"] .copy { padding-bottom: 53px; }
-  .bottle-poster { height: 53%; left: 76%; top: 54%; }
+  .bottle-poster { height: clamp(210px, 49svh, 460px); left: 73%; top: 53%; }
+}
+@media (max-width: 355px) {
+  .wordmark { font-size: 13px; }
+  .navigation { gap: 1px; }
+  .navigation button { min-width: 21px; padding-inline: 2px; }
+  .sound-toggle { font-size: 10px; }
 }
 @media (max-height: 510px) and (min-width: 641px) {
   .grid { grid-template-rows: 47px 9fr 26fr 32fr 25fr 39px; }

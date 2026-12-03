@@ -1,7 +1,7 @@
 import {
   ACESFilmicToneMapping, BufferAttribute, CanvasTexture, Color, CylinderGeometry, DataTexture,
   DirectionalLight, FrontSide, Group, HalfFloatType, InstancedMesh, LinearFilter, LinearSRGBColorSpace,
-  LoadingManager, Mesh, MeshPhysicalMaterial, Object3D,
+  LoadingManager, MathUtils, Mesh, MeshPhysicalMaterial, Object3D,
   OrthographicCamera, PlaneGeometry, PMREMGenerator, Scene, UnsignedByteType, Vector2,
   Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three'
@@ -185,9 +185,13 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
   const push = new Vector2()
   const motion = new Vector2()
   const projected = new Vector3()
+  const layout = headline.closest('.grid')!
   let frameRect = canvas.getBoundingClientRect()
   let worldWidth = 5
   let compact = false
+  let layoutLeft = 0
+  let layoutWidth = 1
+  let wideView = 1
   let ready = false
   let needsDraw = true
   let creamWasActive = false
@@ -223,8 +227,13 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
     frameRect = canvas.getBoundingClientRect()
     const width = Math.max(1, frameRect.width)
     const height = Math.max(1, frameRect.height)
+    const content = layout.getBoundingClientRect()
+    layoutLeft = (content.left - frameRect.left) / width
+    layoutWidth = content.width / width
     compact = width < 641
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6, 1600 / width, 1150 / height))
+    wideView = ease(.59, 1.13, width / height)
+    const pixelRatio = Math.min(window.devicePixelRatio, 1.5)
+    renderer.setPixelRatio(Math.min(pixelRatio, 1600 / width, 1150 / height))
     renderer.setSize(width, height, false)
     renderer.getDrawingBufferSize(bufferSize)
     objectsTarget.setSize(bufferSize.x, bufferSize.y)
@@ -264,6 +273,7 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
 
   const xWorld = (value: number) => (value - .5) * worldWidth
   const yWorld = (value: number) => (value - .5) * 5
+  const layoutX = (value: number) => layoutLeft + value * layoutWidth
   const lineAt = (x: number) => waterlineAt(x, level, time, velocity, pointer.x, stir)
 
   function drawCream(progress: number, dt: number) {
@@ -321,10 +331,10 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
       const tip = ease(.012, .124, progress)
       const lift = ease(.18, .36, progress)
       bottlePivot.visible = lift < .999
-      const bottleX = .735 + tip * .063 + lift * .16
-      const bottleY = (compact ? .475 : .545) + tip * .14 + lift * .67
+      const bottleX = layoutX(.755) + tip * .063 + lift * .16
+      const bottleY = .475 + wideView * .07 + tip * .14 + lift * .67
       bottlePivot.position.set(xWorld(bottleX), yWorld(bottleY) + Math.sin(time * 1.24) * .036, .28)
-      bottlePivot.scale.setScalar(Math.min(compact ? .70 : 1.04, worldWidth * .49))
+      bottlePivot.scale.setScalar(MathUtils.clamp(worldWidth * layoutWidth * .40, .43, .70 + wideView * .34))
       bottlePivot.rotation.set(.10 + tip * .21, -.16 - tip * .13, -.175 + tip * 1.94)
       if (cap && capPosition) {
         const unscrew = ease(.018, .094, progress)
@@ -341,9 +351,9 @@ export async function createScene(canvas: HTMLCanvasElement, headline: HTMLEleme
 
       const finish = progress >= .8
       const glassIn = ease(.80, .91, progress)
-      const glassX = (compact ? .712 : .755) + .12 * (1 - glassIn)
-      const glassY = (compact ? .245 : .23) - .30 * (1 - glassIn)
-      const glassScale = Math.min(1.52, worldWidth * (compact ? .355 : .43))
+      const glassX = layoutX(.733 + wideView * .046) + .12 * (1 - glassIn)
+      const glassY = .245 - wideView * .015 - .30 * (1 - glassIn)
+      const glassScale = MathUtils.clamp(worldWidth * layoutWidth * .40, .43, .84 + wideView * .68)
       tumbler.visible = finish
       tumbler.position.set(xWorld(glassX), yWorld(glassY), .29)
       tumbler.scale.setScalar(glassScale)

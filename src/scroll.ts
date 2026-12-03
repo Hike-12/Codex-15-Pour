@@ -19,6 +19,7 @@ export function createPourScroll(
     lerp: 0.06,
     wheelMultiplier: 0.75,
     autoRaf: false,
+    syncTouch: false,
   })
   lenis?.on('scroll', ScrollTrigger.update)
   gsap.ticker.lagSmoothing(0)
@@ -29,11 +30,18 @@ export function createPourScroll(
     end: 'bottom bottom',
   })
   let velocity = 0
+  let lastScroll = window.scrollY
 
   const tick = (time: number, deltaMs: number) => {
     lenis?.raf(time * 1000)
-    const targetVelocity = reducedMotion ? 0 : gsap.utils.clamp(-1.15, 1.15, trigger.getVelocity() / 2200)
-    velocity += (targetVelocity - velocity) * (1 - Math.exp(-Math.min(deltaMs, 64) / 105))
+    // Sample the document position so native touch, wheel, and keyboard scroll share one signal.
+    const currentScroll = window.scrollY
+    const elapsed = Math.max(1, deltaMs)
+    const pxPerSecond = (currentScroll - lastScroll) * 1000 / elapsed
+    lastScroll = currentScroll
+    const targetVelocity = reducedMotion ? 0 : gsap.utils.clamp(-1.15, 1.15, pxPerSecond / 2200)
+    const response = Math.abs(targetVelocity) > Math.abs(velocity) ? 64 : 150
+    velocity += (targetVelocity - velocity) * (1 - Math.exp(-Math.min(elapsed, 64) / response))
     onFrame({ progress: trigger.progress, velocity, time: reducedMotion ? 0 : time })
   }
   gsap.ticker.add(tick)

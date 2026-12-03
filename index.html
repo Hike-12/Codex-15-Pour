@@ -3,9 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#f4efe6" />
+    <meta name="theme-color" content="#f3ede2" />
     <meta name="description" content="BRIGHTSIDE cold brew. Eighteen hours in the cold, served over ice." />
     <title>BRIGHTSIDE / Cold Brew</title>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
@@ -15,9 +16,7 @@
         <img class="bottle-poster" src="/models/bottle-poster.webp" alt="BRIGHTSIDE apothecary cold brew bottle" />
         <div class="grid">
           <header class="site-header">
-            <a class="wordmark" href="#experience" aria-label="Brightside home">
-              <span class="sun-mark" aria-hidden="true"></span> BRIGHTSIDE<span class="registered">®</span>
-            </a>
+            <a class="wordmark" href="#experience" aria-label="Brightside home">BRIGHTSIDE</a>
             <nav class="navigation" aria-label="Pour chapters">
               <button type="button" data-go="0" aria-current="step">01 <span>Extraction</span></button>
               <button type="button" data-go="0.35">02 <span>Origin</span></button>
@@ -28,9 +27,9 @@
           </header>
 
           <div class="kicker annotation" id="chapter-kicker" data-contrast><span>01 / EXTRACTION</span></div>
-          <p class="steep annotation" data-contrast>18H COLD STEEP</p>
+          <p class="steep annotation meta" data-contrast>18H COLD STEEP</p>
           <h1 class="headline" id="chapter-title"><span>Brightside</span><span></span></h1>
-          <p class="temper annotation" data-contrast>4°C SERVE</p>
+          <p class="temper annotation meta" data-contrast>4°C SERVE</p>
           <section class="copy" aria-label="About this pour">
             <p id="chapter-copy" data-contrast>18-hour cold extraction. Poured slow.</p>
             <button class="pour-button annotation" id="pour-button" type="button" data-contrast>Begin the pour</button>
@@ -54,15 +53,15 @@
     <div class="cursor" id="cursor" aria-hidden="true"><span></span></div>
     <dialog id="order-details" aria-labelledby="order-title">
       <h2 id="order-title">Order a 6-Pack</h2>
-      <p>Online ordering is currently unavailable.</p>
+      <p>Online orders unavailable.</p>
       <form method="dialog"><button class="annotation" autofocus>Close</button></form>
     </dialog>
     <dialog id="brew-guide" aria-labelledby="guide-title">
       <h2 id="guide-title">Brew Guide</h2>
       <ol>
-        <li>Chill the cold brew to 4°C.</li>
-        <li>Fill a rocks glass with ice and pour the cold brew over it.</li>
-        <li>Add a splash of oat milk to taste.</li>
+        <li>Chill to 4°C.</li>
+        <li>Pour over ice.</li>
+        <li>Add oat milk to taste.</li>
       </ol>
       <form method="dialog"><button class="annotation" autofocus>Close</button></form>
     </dialog>

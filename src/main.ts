@@ -1,8 +1,5 @@
-import '@fontsource/instrument-serif/latin-400.css'
-import '@fontsource/instrument-serif/latin-400-italic.css'
 import '@fontsource/dm-sans/latin-400.css'
 import '@fontsource/dm-sans/latin-700.css'
-import '@fontsource/ibm-plex-mono/latin-500.css'
 import 'lenis/dist/lenis.css'
 import './styles.css'
 import { createPourAudio } from './audio'
@@ -86,6 +83,7 @@ function showChapter(index: number) {
   kicker.textContent = chapter.kicker
   title.children[0].textContent = chapter.title[0] + (chapter.title[1] ? ' ' : '')
   title.children[1].textContent = chapter.title[1]
+  title.children[1].classList.toggle('sensory', chapter.title[1] === 'Ice')
   copy.textContent = chapter.copy
   action.textContent = chapter.action
   tasting.hidden = index !== 3
@@ -100,7 +98,7 @@ function showChapter(index: number) {
 function updateCursor(progress: number) {
   if (!cursorVisible) return
   const wet = studio?.isWet(cursorX, cursorY) ?? false
-  const mode = cursorOnLink ? 'EXPLORE' : wet && progress >= .45 && progress < .75 ? 'STIR' : ''
+  const mode = !cursorOnLink && wet && progress >= .45 && progress < .75 ? 'STIR' : ''
   cursor.classList.toggle('is-wet', wet)
   if (mode !== cursorMode) {
     cursorMode = mode

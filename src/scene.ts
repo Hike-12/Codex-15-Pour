@@ -1,6 +1,7 @@
 import {
-  ACESFilmicToneMapping, CanvasTexture, Color, CylinderGeometry, DirectionalLight, Group,
-  HalfFloatType, InstancedMesh, LoadingManager, Mesh, MeshPhysicalMaterial, Object3D,
+  ACESFilmicToneMapping, BufferAttribute, CanvasTexture, Color, CylinderGeometry, DataTexture,
+  DirectionalLight, FrontSide, Group, HalfFloatType, InstancedMesh, LinearFilter, LinearSRGBColorSpace,
+  LoadingManager, Mesh, MeshPhysicalMaterial, Object3D,
   OrthographicCamera, PlaneGeometry, PMREMGenerator, Scene, UnsignedByteType, Vector2,
   Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three'
@@ -11,6 +12,7 @@ import dracoJs from 'three/addons/libs/draco/gltf/draco_decoder.js?url'
 import dracoWasm from 'three/addons/libs/draco/gltf/draco_decoder.wasm?url'
 import dracoWrapper from 'three/addons/libs/draco/gltf/draco_wasm_wrapper.js?url'
 import { createCreamMaterial, createPourMaterial, ease, poolLevel, waterlineAt } from './pourShader'
+import { createNitro } from './nitro'
 import type { ScrollFrame } from './scroll'
 
 const decoderAssets: Record<string, string> = {
@@ -39,7 +41,34 @@ function setPhysical(group: Group, edit: (material: MeshPhysicalMaterial) => voi
   })
 }
 
-export async function createStudio(canvas: HTMLCanvasElement, headline: HTMLElement) {
+function makeGlassThicknessMap(glass: Group) {
+  const rows = 32
+  const values = new Uint8Array(rows * 4)
+  for (let row = 0; row < rows; row++) {
+    const height = row / (rows - 1)
+    const thickness = .19 + .81 * (1 - ease(.17, .32, height)) + .11 * ease(.91, 1, height)
+    const sample = Math.round(thickness * 255)
+    values.set([sample, sample, sample, 255], row * 4)
+  }
+  const map = new DataTexture(values, 1, rows)
+  map.magFilter = map.minFilter = LinearFilter
+  map.channel = 1
+  map.needsUpdate = true
+
+  glass.traverse(object => {
+    if (!(object instanceof Mesh)) return
+    const position = object.geometry.getAttribute('position')
+    const uv = new Float32Array(position.count * 2)
+    for (let i = 0; i < position.count; i++) {
+      uv[i * 2] = .5
+      uv[i * 2 + 1] = (position.getY(i) - .035) / (1.197 - .035)
+    }
+    object.geometry.setAttribute('uv1', new BufferAttribute(uv, 2))
+  })
+  return map
+}
+
+export async function createScene(canvas: HTMLCanvasElement, headline: HTMLElement) {
   const context = canvas.getContext('webgl2', {
     alpha: false, antialias: false, powerPreference: 'high-performance',
   })
@@ -93,16 +122,17 @@ export async function createStudio(canvas: HTMLCanvasElement, headline: HTMLElem
   const tumbler = new Group()
   tumbler.rotation.x = .23
   tumbler.add(glass, ice)
+  const crystal = { transmission: .94, ior: 1.5, thickness: .8, roughness: .06, side: FrontSide }
+  const glassThickness = makeGlassThicknessMap(glass)
   setPhysical(glass, material => {
-    material.roughness = .082
-    material.thickness = .28
+    // The pressed base uses full thickness. The sidewalls carry a shorter optical path.
+    material.setValues({ ...crystal, thicknessMap: glassThickness, envMapIntensity: .63 })
+    material.color.set('#fffcf6')
   })
   setPhysical(ice, material => {
-    // Frosted ice faces are also visible to the glass's screen-space transmission pass.
-    material.transmission = 0
-    material.color.set('#9ca8ad')
-    material.roughness = .18
-    material.clearcoat = .84
+    material.setValues(crystal)
+    material.color.set('#e3edf0')
+    material.clearcoat = .25
   })
   const coffeeBody = new MeshPhysicalMaterial({
     color: new Color('#391508'), roughness: .23, ior: 1.34, clearcoat: .44,
@@ -112,7 +142,13 @@ export async function createStudio(canvas: HTMLCanvasElement, headline: HTMLElem
     specularIntensity: .37, envMapIntensity: .48,
   })
   const coffee = new Mesh(new CylinderGeometry(.682, .65, 1, 80), [coffeeBody, coffeeTop, coffeeBody])
-  tumbler.add(coffee)
+  const nitro = createNitro()
+  tumbler.add(coffee, nitro.glass)
+  const icePoses = ice.children.map(cube => ({
+    cube,
+    y: cube.position.y,
+    rotation: cube.rotation.clone(),
+  }))
   scene.add(tumbler)
 
   let beanMesh: Mesh | undefined
@@ -128,6 +164,8 @@ export async function createStudio(canvas: HTMLCanvasElement, headline: HTMLElem
   const objectsTarget = new WebGLRenderTarget(1, 1, {
     type: renderer.extensions.has('EXT_color_buffer_float') ? HalfFloatType : UnsignedByteType,
   })
+  const paperTarget = new WebGLRenderTarget(1, 1, { depthBuffer: false, colorSpace: LinearSRGBColorSpace })
+  const iceTarget = new WebGLRenderTarget(1, 1, { type: objectsTarget.texture.type, colorSpace: LinearSRGBColorSpace })
   const typeCanvas = document.createElement('canvas')
   const typeContext = typeCanvas.getContext('2d')!
   const typeTexture = new CanvasTexture(typeCanvas)
@@ -138,7 +176,7 @@ export async function createStudio(canvas: HTMLCanvasElement, headline: HTMLElem
   const quad = new Mesh(new PlaneGeometry(2, 2), surface)
   quad.frustumCulled = false
   const composite = new Scene()
-  composite.add(quad)
+  composite.add(quad, nitro.pool)
   const quadCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
 
   const bufferSize = new Vector2()
@@ -190,7 +228,11 @@ export async function createStudio(canvas: HTMLCanvasElement, headline: HTMLElem
     renderer.setSize(width, height, false)
     renderer.getDrawingBufferSize(bufferSize)
     objectsTarget.setSize(bufferSize.x, bufferSize.y)
+    paperTarget.setSize(bufferSize.x, bufferSize.y)
+    iceTarget.setSize(bufferSize.x, bufferSize.y)
     surface.uniforms.uResolution.value.copy(bufferSize)
+    nitro.pool.material.uniforms.uScale.value = renderer.getPixelRatio()
+    nitro.glass.material.uniforms.uScale.value = renderer.getPixelRatio()
     typeCanvas.width = bufferSize.x
     typeCanvas.height = bufferSize.y
     density.setSize(compact ? 240 : 432, 288)
@@ -243,7 +285,9 @@ export async function createStudio(canvas: HTMLCanvasElement, headline: HTMLElem
     quad.material = cream
     renderer.setRenderTarget(nextDensity)
     renderer.render(composite, quadCamera)
-    ;[density, nextDensity] = [nextDensity, density]
+    const previous = density
+    density = nextDensity
+    nextDensity = previous
     surface.uniforms.tCream.value = density.texture
     creamWasActive = true
   }
@@ -295,19 +339,28 @@ export async function createStudio(canvas: HTMLCanvasElement, headline: HTMLElem
       bottle.localToWorld(projected)
       projected.project(camera)
 
-      const glassIn = ease(.733, .889, progress)
+      const finish = progress >= .8
+      const glassIn = ease(.80, .91, progress)
       const glassX = (compact ? .712 : .755) + .12 * (1 - glassIn)
       const glassY = (compact ? .245 : .23) - .30 * (1 - glassIn)
       const glassScale = Math.min(1.52, worldWidth * (compact ? .355 : .43))
-      tumbler.visible = progress >= .733
+      tumbler.visible = finish
       tumbler.position.set(xWorld(glassX), yWorld(glassY), .29)
       tumbler.scale.setScalar(glassScale)
-      const fill = .04 + ease(.79, .994, progress) * .78
+      const fill = .04 + ease(.81, .99, progress) * .78
       coffee.scale.y = fill
       coffee.position.y = .24 + fill / 2
       coffee.rotation.z = -velocity * .027
-      ice.position.y = -.16 + fill * .105 + Math.sin(time * 1.8) * .024
-      ice.rotation.y = Math.sin(time * .74) * .10
+      ice.position.y = -.16 + fill * .105
+      icePoses.forEach(({ cube, y, rotation }, index) => {
+        const phase = index * 2.1
+        cube.position.y = y + (Math.sin(time * 1.55 + phase) - Math.sin(phase)) * .018
+        cube.rotation.set(
+          rotation.x + Math.sin(time * .92 + phase) * .045,
+          rotation.y + Math.sin(time * .77 - phase) * .086,
+          rotation.z + Math.sin(time * .53 + phase) * .043,
+        )
+      })
 
       const beanIn = ease(.148, .215, progress)
       const beanOut = ease(.433, .52, progress)
@@ -333,7 +386,7 @@ export async function createStudio(canvas: HTMLCanvasElement, headline: HTMLElem
       uniforms.uTime.value = time
       uniforms.uPointer.value.copy(pointer)
       uniforms.uStir.value = stir
-      if (progress < .75) {
+      if (!finish) {
         const lipX = (projected.x + 1) / 2
         const lipY = (projected.y + 1) / 2
         const streamToPool = ease(.20, .36, progress)
@@ -347,10 +400,43 @@ export async function createStudio(canvas: HTMLCanvasElement, headline: HTMLElem
         uniforms.uLanding.value.set(glassX - .045, glassY + glassScale * (.34 + fill) / 5)
       }
 
-      renderer.setRenderTarget(objectsTarget)
-      renderer.render(scene, camera)
+      nitro.pool.visible = false
       drawCream(progress, dt)
       quad.material = surface
+      const bubbles = (finish ? nitro.glass : nitro.pool).material.uniforms
+      bubbles.uActivity.value = finish
+        ? ease(.80, .93, progress)
+        : ease(.145, .27, progress) * (1 - ease(.74, .8, progress))
+      bubbles.uTime.value = time
+      bubbles.uLevel.value = level
+      bubbles.uVelocity.value = velocity
+      bubbles.uPointer.value.copy(pointer)
+      bubbles.uStir.value = stir
+      bubbles.uFill.value = fill
+
+      if (finish) {
+        // Each transmission pass refracts the preceding layer, including the live shader.
+        uniforms.uRenderPass.value = 1
+        renderer.setRenderTarget(paperTarget)
+        renderer.render(composite, quadCamera)
+
+        scene.background = paperTarget.texture
+        glass.visible = false
+        ice.visible = coffee.visible = nitro.glass.visible = true
+        renderer.setRenderTarget(iceTarget)
+        renderer.render(scene, camera)
+
+        scene.background = iceTarget.texture
+        glass.visible = true
+        ice.visible = coffee.visible = nitro.glass.visible = false
+      } else {
+        scene.background = null
+      }
+      renderer.setRenderTarget(objectsTarget)
+      renderer.render(scene, camera)
+
+      uniforms.uRenderPass.value = finish ? 2 : 0
+      nitro.pool.visible = !finish && bubbles.uActivity.value > .001
       renderer.setRenderTarget(null)
       renderer.render(composite, quadCamera)
       lastProgress = progress
@@ -376,9 +462,15 @@ export async function createStudio(canvas: HTMLCanvasElement, headline: HTMLElem
       quad.geometry.dispose()
       surface.dispose()
       cream.dispose()
+      nitro.geometry.dispose()
+      nitro.glass.material.dispose()
+      nitro.pool.material.dispose()
+      glassThickness.dispose()
       typeTexture.dispose()
       environment.dispose()
       objectsTarget.dispose()
+      paperTarget.dispose()
+      iceTarget.dispose()
       density.dispose()
       nextDensity.dispose()
       renderer.dispose()

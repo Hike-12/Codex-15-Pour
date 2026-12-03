@@ -54,7 +54,7 @@ const noiseFunctions = /* glsl */ `
   }
 `
 
-const surfaceFunction = /* glsl */ `
+export const surfaceFunction = /* glsl */ `
   float meniscus(float x) {
     float d = abs(x - uPointer.x);
     return uLevel + sin(x * 7.8 - uTime * 1.65) * .021
@@ -153,8 +153,9 @@ export function createPourMaterial(sceneTexture: Texture, typeTexture: Texture) 
       uPointer: { value: new Vector2(.5, .5) },
       uSpout: { value: new Vector2() },
       uLanding: { value: new Vector2() },
-      uPaper: { value: new Color('#f3ede2') },
-      uInk: { value: new Color('#17120e') },
+      uPaper: { value: new Color('#f4efe6') },
+      uInk: { value: new Color('#171310') },
+      uRenderPass: { value: 0 },
       uStir: { value: 0 },
       uTime: { value: 0 },
       uProgress: { value: 0 },
@@ -175,6 +176,7 @@ export function createPourMaterial(sceneTexture: Texture, typeTexture: Texture) 
       uniform vec2 uLanding;
       uniform vec3 uPaper;
       uniform vec3 uInk;
+      uniform int uRenderPass;
       uniform float uStir;
       uniform float uTime;
       uniform float uProgress;
@@ -200,64 +202,87 @@ export function createPourMaterial(sceneTexture: Texture, typeTexture: Texture) 
         float line = meniscus(uv.x);
         float depth = line - uv.y;
         float wet = smoothstep(-pixel * 1.5, pixel * 1.5, depth);
-        float fiber = hash(floor(uv * uResolution)) - .5;
-        float pulp = noise(uv * vec2(530.0, 810.0)) - .5;
-        float broadGrain = noise(uv * vec2(73.0, 105.0)) - .5;
-        vec3 paper = uPaper * (1.0 + fiber * .035 + pulp * .027 + broadGrain * .019);
-        vec2 key = (uv - vec2(.72, .66)) * vec2(aspect, 1.0);
-        paper *= 1.0 - smoothstep(.08, 1.6, length(key)) * .08;
-        // Soft shadows on the paper follow the hanging bottle and then the glass.
-        float shadowDrop = .17 + .12 * smoothstep(.52, .82, aspect);
-        vec2 shadowPosition = mix(vec2(uSpout.x + .06, .31), uLanding - vec2(-.035, shadowDrop),
-                                  smoothstep(.75, .88, p));
-        vec2 shadowUv = (uv - shadowPosition) * vec2(aspect * 6.0, 13.0);
-        float shadow = exp(-dot(shadowUv, shadowUv)) * .13
-                     * (1.0 - smoothstep(.16, .28, p) + smoothstep(.76, .90, p));
-        paper *= 1.0 - shadow;
-        float dryType = texture(tType, uv).a;
-        vec4 objects = texture(tObjects, uv);
-        vec3 dry = objectsOver(mix(paper, uInk, dryType), objects, 1.0);
-        vec3 color = dry;
+        vec3 color;
+        if (uRenderPass == 2) {
+          // The finish has already been composited through the ice and the glass.
+          color = texture(tObjects, uv).rgb;
+        } else {
+          float fiber = hash(floor(uv * uResolution)) - .5;
+          float pulp = noise(uv * vec2(530.0, 810.0)) - .5;
+          float broadGrain = noise(uv * vec2(73.0, 105.0)) - .5;
+          vec3 paper = uPaper * (1.0 + fiber * .035 + pulp * .027 + broadGrain * .019);
+          vec2 key = (uv - vec2(.72, .66)) * vec2(aspect, 1.0);
+          paper *= 1.0 - smoothstep(.08, 1.6, length(key)) * .08;
+          // Soft shadows on the paper follow the hanging bottle and then the glass.
+          float shadowDrop = .17 + .12 * smoothstep(.52, .82, aspect);
+          vec2 shadowPosition = mix(vec2(uSpout.x + .06, .31), uLanding - vec2(-.035, shadowDrop),
+                                    smoothstep(.75, .88, p));
+          vec2 shadowUv = (uv - shadowPosition) * vec2(aspect * 6.0, 13.0);
+          float shadow = exp(-dot(shadowUv, shadowUv)) * .13
+                       * (1.0 - smoothstep(.16, .28, p) + smoothstep(.76, .90, p));
+          paper *= 1.0 - shadow;
+          float dryType = texture(tType, uv).a;
+          vec4 objects = uRenderPass == 1 ? vec4(0.0) : texture(tObjects, uv);
+          vec3 dry = objectsOver(mix(paper, uInk, dryType), objects, 1.0);
+          color = dry;
 
-        if (wet > .001) {
-          vec3 espresso = vec3(.033, .010, .004);
-          vec3 caramel = vec3(.69, .239, .069);
-          vec3 honey = vec3(.94, .52, .22);
-          float rim = exp(-abs(depth) * 169.0);
-          float amber = exp(-max(depth, 0.0) * 19.0);
-          float silt = fbm(uv * vec2(8.6, 13.9) + vec2(0, t * .075));
-          float backlight = exp(-dot(key, key) * 1.4) * (.5 + silt * .5);
-          vec3 brew = espresso + caramel * (backlight * .15 + amber * .29);
-          brew *= 1.0 + pulp * .13 + fiber * .05 + silt * .21;
-          vec2 pointerOffset = (uv - uPointer) * vec2(aspect, 1.0);
-          float touch = exp(-dot(pointerOffset, pointerOffset) * 74.0) * uStir;
-          float lens = .021 * exp(-abs(depth) * 32.0);
-          vec2 distortion = vec2(
-            sin(uv.y * 27.0 + uv.x * 12.0 - t * 1.16) * (.003 + lens / aspect),
-            sin(uv.x * 32.0 - uv.y * 8.0 + t * 1.2) * (.0025 + lens * .44)
-          ) + vec2(-pointerOffset.y, pointerOffset.x / aspect) * touch * .19;
-          vec2 refracted = uv + distortion - vec2(uv.x - .55, uv.y - line) * (lens * .9 + .014);
-          float wetType = texture(tType, clamp(refracted, 0.0, 1.0)).a;
-          float cream = smoothstep(.45, .51, p) * (1.0 - smoothstep(.75, .82, p));
-          if (cream > .001) {
-            float dye = texture(tCream, uv + distortion * .30).r;
-            float amount = smoothstep(.027, .81, dye) * cream * smoothstep(.007, .066, depth) * .85;
-            vec3 oat = mix(vec3(.32, .129, .043), vec3(.88, .66, .44), smoothstep(.17, .84, dye));
-            brew = mix(brew, oat, amount);
+          if (wet > .001) {
+            vec3 espresso = vec3(.033, .010, .004);
+            vec3 caramel = vec3(.69, .239, .069);
+            vec3 honey = vec3(.94, .52, .22);
+            float rim = exp(-abs(depth) * 169.0);
+            float amber = exp(-max(depth, 0.0) * 19.0);
+            float silt = fbm(uv * vec2(8.6, 13.9) + vec2(0, t * .075));
+            float backlight = exp(-dot(key, key) * 1.4) * (.5 + silt * .5);
+            vec3 brew = espresso + caramel * (backlight * .15 + amber * .29);
+            brew *= 1.0 + pulp * .13 + fiber * .05 + silt * .21;
+            vec2 pointerOffset = (uv - uPointer) * vec2(aspect, 1.0);
+            float touch = exp(-dot(pointerOffset, pointerOffset) * 74.0) * uStir;
+            float lens = .021 * exp(-abs(depth) * 32.0);
+            vec2 distortion = vec2(
+              sin(uv.y * 27.0 + uv.x * 12.0 - t * 1.16) * (.003 + lens / aspect),
+              sin(uv.x * 32.0 - uv.y * 8.0 + t * 1.2) * (.0025 + lens * .44)
+            ) + vec2(-pointerOffset.y, pointerOffset.x / aspect) * touch * .19;
+            vec2 refracted = uv + distortion - vec2(uv.x - .55, uv.y - line) * (lens * .9 + .014);
+            float wetType = texture(tType, clamp(refracted, 0.0, 1.0)).a;
+            float cream = smoothstep(.45, .51, p) * (1.0 - smoothstep(.75, .82, p));
+            if (cream > .001) {
+              float dye = texture(tCream, uv + distortion * .30).r;
+              float amount = smoothstep(.027, .81, dye) * cream * smoothstep(.007, .066, depth) * .85;
+              vec3 oat = mix(vec3(.32, .129, .043), vec3(.88, .66, .44), smoothstep(.17, .84, dye));
+              brew = mix(brew, oat, amount);
+            }
+            vec4 through = uRenderPass == 1 ? vec4(0.0) : texture(tObjects, clamp(refracted, 0.0, 1.0));
+            vec2 touchup = vec2(pixel * 2.75 / aspect, pixel * 2.75);
+            float nearType = max(wetType, max(
+              max(texture(tType, refracted + vec2(touchup.x, 0.0)).a,
+                  texture(tType, refracted - vec2(touchup.x, 0.0)).a),
+              max(texture(tType, refracted + vec2(0.0, touchup.y)).a,
+                  texture(tType, refracted - vec2(0.0, touchup.y)).a)
+            ));
+            // Keep a fine dark key around cream lettering where the dye runs pale.
+            float brightness = dot(brew, vec3(.2126, .7152, .0722));
+            brew *= 1.0 - .70 * nearType * smoothstep(.115, .31, brightness);
+            // The refracted title is behind the floating beans and is re-inked in cream.
+            vec3 submerged = mix(brew, uPaper, wetType * .98);
+            through.rgb *= vec3(.55, .28, .15) * (.62 + amber * .38);
+            submerged = objectsOver(submerged, through, .87);
+            submerged += honey * rim * (1.0 - nearType)
+                       * (.37 + .34 * pow(.5 + .5 * sin(uv.x * 43.0 + t * .95), 10.0));
+            color = mix(dry, submerged, wet);
           }
-          vec4 through = texture(tObjects, clamp(refracted, 0.0, 1.0));
-          // The refracted title is behind the floating beans and is re-inked in cream.
-          vec3 submerged = mix(brew, uPaper, wetType * .98);
-          through.rgb *= vec3(.55, .28, .15) * (.62 + amber * .38);
-          submerged = objectsOver(submerged, through, .87);
-          submerged += honey * rim * (.37 + .34 * pow(.5 + .5 * sin(uv.x * 43.0 + t * .95), 10.0));
-          color = mix(dry, submerged, wet);
+        }
+
+        if (uRenderPass == 1) {
+          gl_FragColor = vec4(max(color, vec3(0.0)), 1.0);
+          #include <colorspace_fragment>
+          return;
         }
 
         float fall = max(.001, uSpout.y - uLanding.y);
         float down = (uSpout.y - uv.y) / fall;
         float advance = smoothstep(.024, .143, p);
-        float drain = smoothstep(.75, .81, p) * (1.0 - smoothstep(.968, .997, p));
+        float drain = smoothstep(.80, .858, p) * (1.0 - smoothstep(.968, .997, p));
         float feeding = max(smoothstep(.026, .085, p) * (1.0 - smoothstep(.29, .42, p)), drain);
         float reach = mix(advance, 1.0, smoothstep(.75, .80, p));
         float emptySpan = max(.0, 1.0 - reach);

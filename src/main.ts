@@ -6,38 +6,38 @@ import '@fontsource/ibm-plex-mono/latin-500.css'
 import 'lenis/dist/lenis.css'
 import './styles.css'
 import { createPourScroll } from './scroll'
-import { createStudio } from './studio'
+import { createScene } from './scene'
 
 const chapters = [
   {
     start: 0,
     kicker: '01 / EXTRACTION',
-    title: ['Cold', 'Brew.'],
-    copy: 'Slow steeped for eighteen hours. Serve cold, over a generous handful of ice.',
+    title: ['Brightside', ''],
+    copy: '18-hour cold extraction. Poured slow.',
     action: 'Begin the pour',
     next: .16,
   },
   {
     start: .15,
-    kicker: '02 / FIRST POUR',
-    title: ['A Slow', 'Pour.'],
-    copy: 'The first drops fall dark. Roasted beans ride the rising surface.',
+    kicker: '02 / ORIGIN',
+    title: ['Single', 'Origin'],
+    copy: 'Huila, Colombia · Washed · 1,850m',
     action: 'Add oat cream',
     next: .62,
   },
   {
     start: .45,
-    kicker: '03 / OAT CREAM',
-    title: ['Oat', 'Current.'],
-    copy: 'Oat cream meets dark roast. Move through the liquid to stir it.',
+    kicker: '03 / THE SWIRL',
+    title: ['Oat', '& Nitro'],
+    copy: 'Velvet texture, zero bitterness.',
     action: 'Fill the glass',
     next: .93,
   },
   {
-    start: .75,
-    kicker: '04 / THE GLASS',
-    title: ['Over', 'Ice.'],
-    copy: 'A deep roast with a soft oat finish. Best served at 4°C.',
+    start: .8,
+    kicker: '04 / FINISH',
+    title: ['Over', 'Ice'],
+    copy: 'Serve at 4°C.',
     action: 'Replay the pour',
     next: 0,
   },
@@ -63,7 +63,7 @@ const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)')
 let contrastCenters: Array<{ element: HTMLElement; x: number; y: number }> = []
 let active = 0
 let displayedPercent = -1
-let studio: Awaited<ReturnType<typeof createStudio>> = null
+let studio: Awaited<ReturnType<typeof createScene>> = null
 let disposed = false
 let cursorX = 0
 let cursorY = 0
@@ -82,7 +82,7 @@ function showChapter(index: number) {
   const chapter = chapters[index]
   viewport.dataset.chapter = String(index)
   kicker.textContent = chapter.kicker
-  title.children[0].textContent = chapter.title[0] + ' '
+  title.children[0].textContent = chapter.title[0] + (chapter.title[1] ? ' ' : '')
   title.children[1].textContent = chapter.title[1]
   copy.textContent = chapter.copy
   action.textContent = chapter.action
@@ -138,6 +138,11 @@ const options = { signal: controls.signal }
 for (const button of nav) {
   button.addEventListener('click', () => scroll.goTo(Number(button.dataset.go)), options)
 }
+for (const button of tasting.querySelectorAll<HTMLButtonElement>('[data-dialog]')) {
+  button.addEventListener('click', () => {
+    document.querySelector<HTMLDialogElement>(`#${button.dataset.dialog}`)?.showModal()
+  }, options)
+}
 action.addEventListener('click', () => scroll.goTo(chapters[active].next), options)
 document.querySelector('.wordmark')!.addEventListener('click', event => {
   event.preventDefault()
@@ -161,7 +166,7 @@ viewport.addEventListener('pointerleave', hideCursor, options)
 window.addEventListener('blur', hideCursor, options)
 
 measureContrast()
-void createStudio(canvas, title).then(result => {
+void createScene(canvas, title).then(result => {
   if (disposed) result?.dispose()
   else {
     studio = result
